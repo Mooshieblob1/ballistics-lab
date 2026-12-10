@@ -201,6 +201,7 @@
             </div>
           </div>
           <progress id="wipe-bar" max="100" value="100" aria-label="Wipe Integrity" class="w-full h-2 block meter-bar meter-ok"></progress>
+          <p id="wipe-wear-rate" class="font-mono text-[var(--muted-foreground)] leading-snug"></p>
           <div id="wet-meter-wrap" class="hidden space-y-1 pt-0.5">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[var(--muted-foreground)]">Ablative Coolant</span>
@@ -243,12 +244,12 @@
           </div>
         </div>
 
-        <div id="shotgun-payload-wrap" class="hidden space-y-1">
-          <span class="text-[var(--muted-foreground)]">12-Gauge Payload</span>
-          <div id="payload-group" class="grid grid-cols-2 rounded border border-[var(--border)] overflow-hidden">
-            <button type="button" data-payload="buckshot" class="px-2 py-1.5 sm:py-1 text-center cursor-pointer transition">00 Buckshot (9)</button>
-            <button type="button" data-payload="slug" class="px-2 py-1.5 sm:py-1 text-center border-l border-[var(--border)] cursor-pointer transition">1oz Rifled Slug</button>
+        <div id="ammo-type-wrap" class="hidden space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span id="ammo-type-label" class="text-[var(--muted-foreground)]">Ammunition Load</span>
+            <span id="ammo-profile-badge" class="font-mono text-[var(--muted-foreground)]">FMJ RN</span>
           </div>
+          <div id="ammo-type-group" class="grid grid-cols-2 rounded border border-[var(--border)] overflow-hidden"></div>
         </div>
 
         <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-1 border-t border-[var(--card-border)] font-mono tabular-nums">

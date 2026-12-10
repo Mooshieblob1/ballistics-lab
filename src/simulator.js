@@ -17,7 +17,29 @@ export function initBallisticsLab(exposeForTest) {
   const SUPPRESSOR_MODES = ['none', 'baffles', 'baffles_wipes'];
   const WET_MODES = ['dry', 'wet'];
   const AMMO_MODES = ['super', 'sub'];
-  const SHOTGUN_PAYLOADS = ['buckshot', 'slug'];
+  const SHOTGUN_PAYLOADS = ['buckshot', 'slug', 'birdshot', 'flechette'];
+  const BULLET_PROFILE_WEAR = {
+    fmj_rn: 1.00,
+    fn: 1.45,
+    spitzer: 1.65,
+    soft_point: 1.75,
+    match_otm: 1.85,
+    ap: 2.25,
+    tracer: 2.45,
+    wadcutter: 2.70,
+    jhp: 3.10
+  };
+  const BULLET_PROFILE_LABELS = {
+    fmj_rn: 'FMJ / Round-Nose',
+    fn: 'Flat-Nose',
+    spitzer: 'Spitzer FMJ',
+    soft_point: 'Soft-Point (JSP)',
+    match_otm: 'Open-Tip Match',
+    ap: 'Armor-Piercing',
+    tracer: 'Tracer',
+    wadcutter: 'Wadcutter',
+    jhp: 'Hollow-Point (JHP)'
+  };
   const TIME_SCALES = [1, 0.5, 0.25, 0.1, 0.05, 0.01, 0.002];
   const RANGE_SCALES = [5, 50, 300];
 
@@ -1012,6 +1034,171 @@ export function initBallisticsLab(exposeForTest) {
     }
   });
 
+  const AMMO_PRESETS = {
+    shotgun_12ga: [
+      { id: 'buckshot', name: '00 Buckshot', shortLabel: '00 Buck', profile: 'fn', payloadKind: 'buckshot', hullColor: '#dc2626', hullLight: '#f87171' },
+      { id: 'slug', name: '1oz Rifled Slug', shortLabel: '1oz Slug', profile: 'fn', payloadKind: 'slug', super: { vel: 440, massG: 28.4 }, sub: { vel: 300, massG: 28.4 }, kDrag: 0.0052, hullColor: '#15803d', hullLight: '#4ade80' },
+      { id: 'birdshot', name: 'Birdshot #7.5', shortLabel: 'Birdshot', profile: 'fmj_rn', payloadKind: 'birdshot', super: { vel: 390, massG: 28.0 }, sub: { vel: 285, massG: 28.0 }, kDrag: 0.0145, hullColor: '#ca8a04', hullLight: '#facc15' },
+      { id: 'flechette', name: 'Flechette Sabot', shortLabel: 'Flechette', profile: 'ap', payloadKind: 'flechette', super: { vel: 435, massG: 24.0 }, sub: { vel: 305, massG: 24.0 }, kDrag: 0.0042, hullColor: '#334155', hullLight: '#94a3b8' }
+    ],
+    pistol_9x19: [
+      { id: '9mm_fmj', name: '124gr FMJ RN', shortLabel: 'FMJ RN', profile: 'fmj_rn' },
+      { id: '9mm_jhp', name: '124gr JHP', shortLabel: 'JHP', profile: 'jhp', caseStyle: 'nickel', kDragMult: 1.08 },
+      { id: '9mm_ap', name: '7N21 Steel AP', shortLabel: '7N21 AP', profile: 'ap', tipColor: '#111827', velDeltaSuper: 45, massSuper: 5.4, gasMult: 1.10 }
+    ],
+    pistol_45acp: [
+      { id: '45_fmj', name: '230gr FMJ Ball', shortLabel: 'FMJ Ball', profile: 'fmj_rn', subsonicOnly: true },
+      { id: '45_jhp', name: '230gr JHP', shortLabel: 'JHP', profile: 'jhp', caseStyle: 'nickel', subsonicOnly: true },
+      { id: '45_swc', name: '200gr Wadcutter', shortLabel: 'LSWC', profile: 'wadcutter', leadNose: true, massSub: 13.0, velDeltaSub: -10, subsonicOnly: true }
+    ],
+    rifle_308: [
+      { id: '308_m80', name: 'M80 147gr Ball', shortLabel: 'M80 Ball', profile: 'spitzer' },
+      { id: '308_m993', name: 'M993 Tungsten AP', shortLabel: 'M993 AP', profile: 'ap', tipColor: '#111827', velDeltaSuper: 65, massSuper: 8.2 },
+      { id: '308_m62', name: 'M62 Tracer', shortLabel: 'M62 Tracer', profile: 'tracer', tipColor: '#ef4444', isTracer: true, massSuper: 9.2 }
+    ]
+  };
+
+  const WEAPON_AMMO_META = {
+    flintlock: {
+      mm: 17.5, prof: 'fmj_rn',
+      types: [
+        { id: '69_ball', name: '.69 Round Ball', shortLabel: 'Round Ball', profile: 'fmj_rn', payloadKind: 'ball' },
+        { id: '69_buckball', name: 'Buck & Ball', shortLabel: 'Buck & Ball', profile: 'fmj_rn', payloadKind: 'buck_and_ball', super: { vel: 370, massG: 34.0 }, sub: { vel: 265, massG: 34.0 } }
+      ]
+    },
+    sharps: {
+      mm: 11.6, prof: 'fn',
+      types: [
+        { id: '4570_405', name: '405gr Lead FN', shortLabel: '405gr Lead', profile: 'fn', leadNose: true },
+        { id: '4570_300', name: '300gr JHP', shortLabel: '300gr JHP', profile: 'jhp', super: { vel: 525, massG: 19.4 } }
+      ]
+    },
+    win1894: {
+      mm: 7.8, prof: 'soft_point',
+      types: [
+        { id: '3030_fn', name: '150gr Flat-Nose', shortLabel: 'Flat-Nose', profile: 'soft_point', leadNose: true },
+        { id: '3030_ftx', name: '160gr LeverEvol', shortLabel: 'LeverEvol', profile: 'spitzer', tipColor: '#ef4444', super: { vel: 740, massG: 10.4 }, kDragMult: 0.78 }
+      ]
+    },
+    luger: {
+      mm: 9.0, prof: 'fmj_rn',
+      types: [
+        { id: '9mm_fmj', name: '124gr FMJ RN', shortLabel: 'FMJ RN', profile: 'fmj_rn' },
+        { id: '9mm_tc', name: '1902 Truncated', shortLabel: '1902 TC', profile: 'fn', kDragMult: 1.06 },
+        { id: '9mm_jhp', name: '124gr JHP', shortLabel: 'JHP', profile: 'jhp', caseStyle: 'nickel' }
+      ]
+    },
+    g19: { mm: 9.0, prof: 'fmj_rn', types: AMMO_PRESETS.pistol_9x19 },
+    m1911: { mm: 11.5, prof: 'fmj_rn', types: AMMO_PRESETS.pistol_45acp },
+    mp5: { mm: 9.0, prof: 'fmj_rn', types: AMMO_PRESETS.pistol_9x19 },
+    vector: { mm: 11.5, prof: 'fmj_rn', types: AMMO_PRESETS.pistol_45acp },
+    m4a1: {
+      mm: 5.56, prof: 'spitzer',
+      types: [
+        { id: '556_m193', name: 'M193 55gr FMJ', shortLabel: 'M193 FMJ', profile: 'spitzer', super: { vel: 910, massG: 3.6 }, sub: { vel: 315, massG: 5.0 } },
+        { id: '556_m855a1', name: 'M855A1 EPR (AP)', shortLabel: 'M855A1 AP', profile: 'ap', tipColor: '#cbd5e1', super: { vel: 935, massG: 4.0 }, sub: { vel: 320, massG: 5.0 }, gasMult: 1.06 },
+        { id: '556_mk262', name: 'Mk 262 77gr OTM', shortLabel: 'Mk 262 OTM', profile: 'match_otm', super: { vel: 835, massG: 5.0 }, sub: { vel: 315, massG: 5.0 }, kDragMult: 0.84 },
+        { id: '556_jhp', name: '62gr Hollow-Pt', shortLabel: '62gr JHP', profile: 'jhp', super: { vel: 865, massG: 4.0 }, sub: { vel: 310, massG: 4.5 } }
+      ]
+    },
+    ak47: {
+      mm: 7.62, prof: 'spitzer',
+      types: [
+        { id: '762_m43', name: 'M43 123gr FMJ', shortLabel: 'M43 FMJ', profile: 'spitzer', caseStyle: 'steel' },
+        { id: '762_bz', name: 'BZ API (AP)', shortLabel: 'BZ API', profile: 'ap', caseStyle: 'steel', tipColor: '#111827', tipBand: '#ef4444', super: { vel: 735, massG: 7.7 }, sub: { vel: 315, massG: 12.7 } },
+        { id: '762_jhp', name: '123gr JHP', shortLabel: '123gr JHP', profile: 'jhp', caseStyle: 'steel', super: { vel: 710, massG: 8.0 }, sub: { vel: 305, massG: 12.7 } },
+        { id: '762_us', name: 'US 196gr Sub', shortLabel: 'US Sub', profile: 'fmj_rn', caseStyle: 'steel', tipColor: '#22c55e', subsonicOnly: true, subsonicReason: '7.62x39mm US 196gr is a dedicated PBS-1 subsonic round (< 343 m/s)', super: { vel: 300, massG: 12.7 }, sub: { vel: 300, massG: 12.7 }, gasMult: 0.78, recoilMult: 0.78 }
+      ]
+    },
+    benelli_m4: { mm: 18.5, prof: 'fn', types: AMMO_PRESETS.shotgun_12ga },
+    aa12: { mm: 18.5, prof: 'fn', types: AMMO_PRESETS.shotgun_12ga },
+    mg42: { mm: 7.92, prof: 'spitzer' },
+    m134: { mm: 7.62, prof: 'spitzer', types: AMMO_PRESETS.rifle_308 },
+    g3: { mm: 7.62, prof: 'spitzer', types: AMMO_PRESETS.rifle_308 },
+    famas: { mm: 5.56, prof: 'spitzer' },
+    welrod: {
+      mm: 7.65, prof: 'fmj_rn',
+      types: [
+        { id: '32_fmj', name: '71gr FMJ RN', shortLabel: 'FMJ RN', profile: 'fmj_rn', subsonicOnly: true },
+        { id: '32_jhp', name: '60gr JHP', shortLabel: 'JHP', profile: 'jhp', caseStyle: 'nickel', super: { vel: 248, massG: 3.9 }, sub: { vel: 248, massG: 3.9 }, subsonicOnly: true },
+        { id: '32_lfn', name: '73gr Lead FN', shortLabel: 'Lead FN', profile: 'fn', leadNose: true, super: { vel: 225, massG: 4.7 }, sub: { vel: 225, massG: 4.7 }, subsonicOnly: true }
+      ]
+    },
+    kar98k: { mm: 7.92, prof: 'spitzer' },
+    lee_enfield: { mm: 7.7, prof: 'spitzer' },
+    k31: { mm: 7.5, prof: 'spitzer' },
+    maxim: { mm: 7.62, prof: 'spitzer' },
+    browning_m2: {
+      mm: 12.7, prof: 'spitzer',
+      types: [
+        { id: '50_m33', name: 'M33 Ball', shortLabel: 'M33 Ball', profile: 'spitzer' },
+        { id: '50_m2ap', name: 'M2 Black-Tip AP', shortLabel: 'M2 AP', profile: 'ap', tipColor: '#111827', super: { vel: 895, massG: 45.9 } },
+        { id: '50_m17', name: 'M17 Tracer', shortLabel: 'M17 Tracer', profile: 'tracer', tipColor: '#ef4444', isTracer: true, super: { vel: 885, massG: 41.7 } },
+        { id: '50_mk211', name: 'Mk 211 Raufoss', shortLabel: 'Mk 211', profile: 'ap', tipColor: '#22c55e', tipBand: '#e2e8f0', super: { vel: 900, massG: 43.5 }, gasMult: 1.08 }
+      ]
+    },
+    m249: { mm: 5.56, prof: 'spitzer' },
+    pkm: { mm: 7.62, prof: 'spitzer' },
+    ppk: {
+      mm: 9.0, prof: 'fmj_rn',
+      types: [
+        { id: '380_fmj', name: '95gr FMJ RN', shortLabel: 'FMJ RN', profile: 'fmj_rn', subsonicOnly: true },
+        { id: '380_jhp', name: '90gr JHP', shortLabel: 'JHP', profile: 'jhp', caseStyle: 'nickel', super: { vel: 302, massG: 5.8 }, sub: { vel: 302, massG: 5.8 }, subsonicOnly: true }
+      ]
+    },
+    ruger_mk4: {
+      mm: 5.6, prof: 'fmj_rn',
+      types: [
+        { id: '22_lrn', name: '40gr Lead RN', shortLabel: 'Lead RN', profile: 'fmj_rn', leadNose: true, subsonicOnly: true },
+        { id: '22_jhp', name: '36gr Copper JHP', shortLabel: 'Copper JHP', profile: 'jhp', super: { vel: 325, massG: 2.3 }, sub: { vel: 325, massG: 2.3 }, subsonicOnly: true },
+        { id: '22_quiet', name: '45gr Quiet Sub', shortLabel: 'Quiet Sub', profile: 'fn', leadNose: true, super: { vel: 220, massG: 2.9 }, sub: { vel: 220, massG: 2.9 }, gasMult: 0.65, recoilMult: 0.72, subsonicOnly: true }
+      ]
+    },
+    sw_m29: {
+      mm: 10.9, prof: 'soft_point',
+      types: [
+        { id: '44mag_jsp', name: '.44 Mag JSP', shortLabel: '.44 Mag JSP', caliberLabel: '.44 Magnum', profile: 'soft_point', super: { vel: 445, massG: 15.6 }, sub: { vel: 305, massG: 19.4 } },
+        { id: '44mag_jhp', name: '.44 Mag JHP', shortLabel: '.44 Mag JHP', caliberLabel: '.44 Magnum', profile: 'jhp', caseStyle: 'nickel', super: { vel: 435, massG: 15.6 }, sub: { vel: 300, massG: 19.4 } },
+        { id: '44spl_lrn', name: '.44 Special LRN', shortLabel: '.44 Special', caliberLabel: '.44 Special', profile: 'fmj_rn', leadNose: true, caseLenScale: 0.80, subsonicOnly: true, subsonicReason: '.44 Special 246gr LRN is inherently subsonic (< 343 m/s)', super: { vel: 245, massG: 15.9 }, sub: { vel: 245, massG: 15.9 }, gasMult: 0.65, recoilMult: 0.62 }
+      ]
+    },
+    nagant_m1895: {
+      mm: 7.62, prof: 'fn',
+      types: [
+        { id: '762r_fn', name: 'Service Flat-Nose', shortLabel: '7.62R FN', profile: 'fn', subsonicOnly: true, super: { vel: 278, massG: 6.9 }, sub: { vel: 278, massG: 6.9 } },
+        { id: '762r_wc', name: 'Target Wadcutter', shortLabel: 'Wadcutter', profile: 'wadcutter', leadNose: true, subsonicOnly: true, super: { vel: 245, massG: 7.5 }, sub: { vel: 245, massG: 7.5 }, gasMult: 0.88 }
+      ]
+    },
+    thompson_m1a1: { mm: 11.5, prof: 'fmj_rn', types: AMMO_PRESETS.pistol_45acp },
+    mp40: { mm: 9.0, prof: 'fmj_rn', types: AMMO_PRESETS.pistol_9x19 },
+    uzi: { mm: 9.0, prof: 'fmj_rn', types: AMMO_PRESETS.pistol_9x19 },
+    p90: {
+      mm: 5.7, prof: 'ap',
+      types: [
+        { id: '57_ss190', name: 'SS190 Duty AP', shortLabel: 'SS190 AP', profile: 'ap', tipColor: '#111827' },
+        { id: '57_ss197', name: 'SS197SR V-Max', shortLabel: 'SS197 V-Max', profile: 'jhp', tipColor: '#38bdf8', super: { vel: 610, massG: 2.6 }, sub: { vel: 305, massG: 3.4 } },
+        { id: '57_sb193', name: 'SB193 Subsonic', shortLabel: 'SB193 Sub', profile: 'fmj_rn', tipColor: '#f8fafc', subsonicOnly: true, subsonicReason: '5.7x28mm SB193 55gr is a dedicated subsonic load (< 343 m/s)', super: { vel: 305, massG: 3.6 }, sub: { vel: 305, massG: 3.6 }, gasMult: 0.72 }
+      ]
+    },
+    rem_model8: { mm: 9.1, prof: 'soft_point' },
+    johnson_m1941: { mm: 7.62, prof: 'spitzer' },
+    m1_garand: { mm: 7.62, prof: 'spitzer' },
+    g11: { mm: 4.73, prof: 'spitzer' },
+    an94: { mm: 5.45, prof: 'spitzer' },
+    auto5: { mm: 18.5, prof: 'fn', types: AMMO_PRESETS.shotgun_12ga },
+    chauchat: { mm: 8.0, prof: 'spitzer' },
+    mg34: { mm: 7.92, prof: 'spitzer' }
+  };
+
+  Object.keys(WEAPONS).forEach(function (wid) {
+    const am = WEAPON_AMMO_META[wid];
+    if (am) {
+      WEAPONS[wid].caliberMm = am.mm;
+      WEAPONS[wid].defaultBulletProfile = am.prof;
+      if (am.types) WEAPONS[wid].ammoTypes = am.types;
+    }
+  });
+
   function clampRpm(val) {
     const n = Number(val);
     if (!Number.isFinite(n)) return 800;
@@ -1056,14 +1243,29 @@ export function initBallisticsLab(exposeForTest) {
     return mode;
   }
 
-  function isInherentlySubsonic(weapon) {
-    if (!weapon || !weapon.super) return false;
-    return Boolean(weapon.subsonicOnly) || (Number(weapon.super.vel) <= SPEED_OF_SOUND);
+  function resolveAmmoType(weapon, requestedId) {
+    if (!weapon || !Array.isArray(weapon.ammoTypes) || weapon.ammoTypes.length === 0) return null;
+    if (requestedId) {
+      for (let i = 0; i < weapon.ammoTypes.length; i++) {
+        if (weapon.ammoTypes[i].id === requestedId) return weapon.ammoTypes[i];
+      }
+    }
+    return weapon.ammoTypes[0];
   }
 
-  function resolveAmmoMode(weapon, requestedMode) {
+  function isInherentlySubsonic(weapon, ammoType) {
+    if (!weapon || !weapon.super) return false;
+    const active = ammoType || resolveAmmoType(weapon, null);
+    if (active && active.subsonicOnly) return true;
+    const superVel = active && active.super && Number.isFinite(active.super.vel)
+      ? active.super.vel
+      : (weapon.super.vel + ((active && active.velDeltaSuper) || 0));
+    return Boolean(weapon.subsonicOnly) || (Number(superVel) <= SPEED_OF_SOUND);
+  }
+
+  function resolveAmmoMode(weapon, requestedMode, ammoType) {
     const mode = AMMO_MODES.indexOf(requestedMode) >= 0 ? requestedMode : 'super';
-    if (isInherentlySubsonic(weapon)) return 'sub';
+    if (isInherentlySubsonic(weapon, ammoType)) return 'sub';
     return mode;
   }
 
@@ -1117,9 +1319,31 @@ export function initBallisticsLab(exposeForTest) {
     return clampWipeIntegrity(currentFluid - loss);
   }
 
-  function erodeWipeIntegrity(currentIntegrity, isSupersonic) {
-    const wear = isSupersonic ? 3.5 : 2.0;
-    return clampWipeIntegrity(currentIntegrity - wear);
+  function computeWipeWearPerShot(weapon, ball, supp) {
+    const profile = (ball && ball.bulletProfile) || (weapon && weapon.defaultBulletProfile) || 'fmj_rn';
+    const profileMult = BULLET_PROFILE_WEAR[profile] || 1.0;
+    const mm = (weapon && weapon.caliberMm) || 7.62;
+    const diamFactor = mm >= 11 ? 1.25 : mm >= 9 ? 1.05 : mm <= 6 ? 0.78 : 1.0;
+    const gasP = ((weapon && weapon.gasPressure) || 0.7) * ((ball && ball.gasMult) || 1);
+    const boreFactor = Math.max(0.55, Math.min(2.1, 0.52 + 0.88 * gasP)) * diamFactor;
+    const velFactor = (ball && ball.isSupersonic)
+      ? (1.35 + 0.18 * Math.min(2.0, Math.max(0, ball.mach - 1.0)))
+      : 0.92;
+    const wetLubrication = (supp && (supp.wetFrac || 0) > 0.10) ? (1 - 0.18 * supp.wetFrac) : 1.0;
+    const raw = 2.25 * boreFactor * velFactor * profileMult * wetLubrication;
+    return Math.max(0.8, Math.min(22.0, Number(raw.toFixed(1))));
+  }
+
+  function erodeWipeIntegrity(currentIntegrity, isSupersonicOrWear, weapon, ball, supp) {
+    let wear = 2.0;
+    if (weapon && ball) {
+      wear = computeWipeWearPerShot(weapon, ball, supp);
+    } else if (typeof isSupersonicOrWear === 'number' && Number.isFinite(isSupersonicOrWear)) {
+      wear = isSupersonicOrWear;
+    } else {
+      wear = isSupersonicOrWear ? 3.5 : 2.0;
+    }
+    return clampWipeIntegrity(Number((currentIntegrity - wear).toFixed(1)));
   }
 
   function computeDropAtDistance(velMs, kDrag, distM) {
@@ -1145,16 +1369,48 @@ export function initBallisticsLab(exposeForTest) {
     };
   }
 
-  function computeBallistics(weapon, ammoMode, shotgunPayload, rangeMeters) {
-    const mode = resolveAmmoMode(weapon, ammoMode);
-    const spec = mode === 'sub' ? weapon.sub : weapon.super;
-    const velMs = spec.vel;
-    let massG = spec.massG;
-    let kDrag = weapon.kDrag || 0.0012;
-    if (weapon.isShotgun && shotgunPayload === 'slug') {
+  function computeBallistics(weapon, ammoMode, ammoTypeOrPayload, rangeMeters) {
+    const ammoType = resolveAmmoType(weapon, ammoTypeOrPayload);
+    const mode = resolveAmmoMode(weapon, ammoMode, ammoType);
+    const baseSpec = mode === 'sub' ? weapon.sub : weapon.super;
+    const overSpec = ammoType && (mode === 'sub' ? ammoType.sub : ammoType.super);
+    let velMs = overSpec && Number.isFinite(overSpec.vel) ? overSpec.vel : baseSpec.vel;
+    let massG = overSpec && Number.isFinite(overSpec.massG) ? overSpec.massG : baseSpec.massG;
+    if (ammoType) {
+      if (mode === 'super') {
+        if (Number.isFinite(ammoType.velDeltaSuper)) velMs += ammoType.velDeltaSuper;
+        if (Number.isFinite(ammoType.massSuper)) massG = ammoType.massSuper;
+      } else {
+        if (Number.isFinite(ammoType.velDeltaSub)) velMs += ammoType.velDeltaSub;
+        if (Number.isFinite(ammoType.massSub)) massG = ammoType.massSub;
+      }
+    }
+    let kDrag = (ammoType && Number.isFinite(ammoType.kDrag))
+      ? ammoType.kDrag
+      : (weapon.kDrag || 0.0012);
+    if (ammoType && Number.isFinite(ammoType.kDragMult)) {
+      kDrag *= ammoType.kDragMult;
+    }
+    if (!ammoType && weapon.isShotgun && ammoTypeOrPayload === 'slug') {
       massG = 28.4; // 1oz Foster slug
       kDrag = 0.0052;
     }
+    const bulletProfile = (ammoType && ammoType.profile) || weapon.defaultBulletProfile || 'fmj_rn';
+    const bulletProfileLabel = BULLET_PROFILE_LABELS[bulletProfile] || 'FMJ';
+    const payloadKind = (ammoType && ammoType.payloadKind)
+      || (weapon.isShotgun ? (ammoTypeOrPayload || 'buckshot') : (weapon.isFlintlock ? 'ball' : 'bullet'));
+    const visual = {
+      profile: bulletProfile,
+      caseStyle: (ammoType && ammoType.caseStyle) || 'brass',
+      caseLenScale: (ammoType && Number.isFinite(ammoType.caseLenScale)) ? ammoType.caseLenScale : 1.0,
+      tipColor: (ammoType && ammoType.tipColor) || null,
+      tipBand: (ammoType && ammoType.tipBand) || null,
+      leadNose: Boolean(ammoType && ammoType.leadNose),
+      hullColor: (ammoType && ammoType.hullColor) || '#b91c1c',
+      hullLight: (ammoType && ammoType.hullLight) || '#ef4444',
+      payloadKind: payloadKind,
+      isTracer: Boolean(ammoType && ammoType.isTracer)
+    };
     const mach = velMs / SPEED_OF_SOUND;
     const isSupersonic = mach > 1.0;
     const machAngleRad = isSupersonic ? Math.asin(1 / mach) : null;
@@ -1164,6 +1420,16 @@ export function initBallisticsLab(exposeForTest) {
     const dropInfo = computeDropAtDistance(velMs, kDrag, targetRange);
     return {
       ammoMode: mode,
+      ammoType: ammoType,
+      ammoTypeId: ammoType ? ammoType.id : null,
+      caliberLabel: (ammoType && ammoType.caliberLabel) || weapon.caliber,
+      bulletProfile: bulletProfile,
+      bulletProfileLabel: bulletProfileLabel,
+      payloadKind: payloadKind,
+      gasMult: (ammoType && Number.isFinite(ammoType.gasMult)) ? ammoType.gasMult : 1.0,
+      recoilMult: (ammoType && Number.isFinite(ammoType.recoilMult)) ? ammoType.recoilMult : 1.0,
+      isTracer: Boolean(ammoType && ammoType.isTracer),
+      visual: visual,
       velMs: velMs,
       massG: massG,
       kDrag: kDrag,
@@ -1223,7 +1489,9 @@ export function initBallisticsLab(exposeForTest) {
 
   function computeShotAudioParams(weapon, suppressorMode, wipeIntegrity, ammoMode, effectiveRpm, timeScale, canOxygen, wipeWetMode, wetFluid, burstOpts) {
     const supp = computeSuppressionMetrics(weapon, suppressorMode, wipeIntegrity, wipeWetMode, wetFluid);
-    const ball = computeBallistics(weapon, ammoMode, 'buckshot');
+    const ammoTypeId = (burstOpts && burstOpts.ammoTypeId) || 'buckshot';
+    const ball = computeBallistics(weapon, ammoMode, ammoTypeId);
+    const effectiveGas = weapon.gasPressure * (ball.gasMult || 1);
     const isSuppressed = supp.mode !== 'none';
     const baseTail = isSuppressed
       ? Math.max(0.065, weapon.tailDur * (0.34 + 0.22 * (supp.blastAtten / 0.24)))
@@ -1260,13 +1528,13 @@ export function initBallisticsLab(exposeForTest) {
     const wetDamp = 1 - 0.34 * (supp.wetFrac || 0);
     const suppSnapBase = supp.mode === 'baffles' ? 0.30 : ((weapon.canStyle === 'welrod' ? 0.11 : 0.15) + 0.15 * wipeLeak);
     const muzzleSnapPeak = isSuppressed
-      ? Math.max(0.012, suppSnapBase * frpBoost * wetDamp * Math.min(1.1, Math.pow(weapon.gasPressure * subChargeFactor, 0.72)) * scale.crackScale)
-      : Math.max(0.02, 0.82 * Math.min(1.15, Math.pow(weapon.gasPressure * subChargeFactor, 0.72)) * scale.crackScale);
+      ? Math.max(0.012, suppSnapBase * frpBoost * wetDamp * Math.min(1.1, Math.pow(effectiveGas * subChargeFactor, 0.72)) * scale.crackScale)
+      : Math.max(0.02, 0.82 * Math.min(1.15, Math.pow(effectiveGas * subChargeFactor, 0.72)) * scale.crackScale);
     const muzzleSnapStartHz = (isSuppressed ? (supp.mode === 'baffles' ? 2300 : 1650) * frpBoost : 6200) * pitchFactor;
     const muzzleSnapEndHz = (isSuppressed ? 340 : 480) * pitchFactor;
     const muzzleSnapDur = Math.max(0.018, (isSuppressed ? 0.026 : 0.044) * (0.55 + 0.45 * scale.tailScale));
 
-    const blastFactor = supp.blastAtten * weapon.gasPressure * subChargeFactor * frpBoost;
+    const blastFactor = supp.blastAtten * effectiveGas * subChargeFactor * frpBoost;
     const thumpPeak = Math.max(0.004, 0.68 * blastFactor * scale.bodyScaleGain);
     const thumpDur = Math.max(0.016, (isSuppressed ? 0.026 : (weapon.isShotgun ? 0.095 : 0.064)) * scale.bodyScale);
     const tailPeak = Math.max(0.004, 0.74 * Math.min(1.15, blastFactor) * scale.bodyScaleGain);
@@ -1394,6 +1662,10 @@ export function initBallisticsLab(exposeForTest) {
       burstStep: 0,
       burstTotal: 0,
       isHyperburst: false,
+      isRechamber: false,
+      rechamberLabel: '',
+      prevAmmo: null,
+      nextAmmo: null,
       activeRpm: 0
     };
     if (Array.isArray(cycleEvents) && cycleEvents.length > 0) {
@@ -1402,7 +1674,7 @@ export function initBallisticsLab(exposeForTest) {
         if (ev && ev.startSimSec <= simClockSec) {
           if (simClockSec < ev.endSimSec && ev.durSim > 0) {
             const prog = Math.min(1, Math.max(0, (simClockSec - ev.startSimSec) / ev.durSim));
-            const active = (ev.burstStep > 1 ? prog >= 0 : prog > 0) && prog < 0.999;
+            const active = (ev.burstStep > 1 || ev.isRechamber ? prog >= 0 : prog > 0) && prog < 0.999;
             return {
               active: active,
               prog: prog,
@@ -1412,6 +1684,10 @@ export function initBallisticsLab(exposeForTest) {
               burstStep: ev.burstStep || 0,
               burstTotal: ev.burstTotal || 0,
               isHyperburst: Boolean(ev.isHyperburst),
+              isRechamber: Boolean(ev.isRechamber),
+              rechamberLabel: ev.rechamberLabel || '',
+              prevAmmo: ev.prevAmmo || null,
+              nextAmmo: ev.nextAmmo || null,
               activeRpm: ev.activeRpm || 0
             };
           }
@@ -1437,6 +1713,10 @@ export function initBallisticsLab(exposeForTest) {
         burstStep: 0,
         burstTotal: 0,
         isHyperburst: false,
+        isRechamber: false,
+        rechamberLabel: '',
+        prevAmmo: null,
+        nextAmmo: null,
         activeRpm: 0
       };
     }
@@ -1803,14 +2083,16 @@ export function initBallisticsLab(exposeForTest) {
       const ctx = this.ctx;
       const t0 = Math.max(when, ctx.currentTime + 0.001);
       const weapon = params.weapon;
-      const hasAcoustic = Number.isFinite(params.acousticRpm) && params.acousticRpm > 0;
-      const burstOpts = (params.isHyperburst || hasAcoustic)
+    const hasAcoustic = Number.isFinite(params.acousticRpm) && params.acousticRpm > 0;
+      const hasAmmoType = Boolean(params.ammoTypeId);
+      const burstOpts = (params.isHyperburst || hasAcoustic || hasAmmoType)
         ? {
             isHyperburst: Boolean(params.isHyperburst),
             burstStep: params.burstStep || 0,
             burstTotal: params.burstTotal || 0,
             cycleDurReal: params.cycleDurReal || 0,
-            acousticRpm: hasAcoustic ? params.acousticRpm : undefined
+            acousticRpm: hasAcoustic ? params.acousticRpm : undefined,
+            ammoTypeId: params.ammoTypeId || undefined
           }
         : null;
       const ap = computeShotAudioParams(
@@ -2304,6 +2586,51 @@ export function initBallisticsLab(exposeForTest) {
       }
     }
 
+    playRechamberSound(weapon) {
+      if (!weapon || this.muted) return;
+      const ctx = this.ensureStarted();
+      if (!ctx || !this.voiceMixBus || !this.whiteNoiseBuf) return;
+
+      const t0 = ctx.currentTime + 0.01;
+      const voiceGain = ctx.createGain();
+      voiceGain.gain.value = 0.26;
+      voiceGain.connect(this.voiceMixBus);
+      const stopNodes = [];
+      let voiceEnd = t0 + 0.35;
+      let longestSrc = null;
+      const trackEnd = function (src, endTime) {
+        if (!longestSrc || endTime > voiceEnd) {
+          voiceEnd = endTime;
+          longestSrc = src;
+        }
+      };
+
+      if (weapon.isFlintlock) {
+        this._triggerMetallicClack(ctx, t0 + 0.08, 0.14, 1800, 3100, 0.012, voiceGain, stopNodes, trackEnd);
+        this._triggerMetallicClack(ctx, t0 + 0.24, 0.18, 2100, 3500, 0.014, voiceGain, stopNodes, trackEnd);
+      } else if (weapon.isRevolver) {
+        this._triggerMetallicClack(ctx, t0 + 0.03, 0.18, 3600, 6800, 0.008, voiceGain, stopNodes, trackEnd);
+        this._triggerMetallicClack(ctx, t0 + 0.15, 0.22, 3100, 5900, 0.010, voiceGain, stopNodes, trackEnd);
+        this._triggerMetallicClack(ctx, t0 + 0.29, 0.20, 3900, 7200, 0.009, voiceGain, stopNodes, trackEnd);
+      } else {
+        const baseA = weapon.canStyle === 'pistol' ? 3200 : weapon.isShotgun ? 2100 : 2750;
+        const baseB = weapon.canStyle === 'pistol' ? 6300 : weapon.isShotgun ? 4100 : 5400;
+        this._triggerMetallicClack(ctx, t0 + 0.03, 0.24, baseA, baseB, 0.011, voiceGain, stopNodes, trackEnd);
+        this._triggerMetallicClack(ctx, t0 + 0.24, 0.21, baseA * 1.18, baseB * 1.15, 0.010, voiceGain, stopNodes, trackEnd);
+      }
+
+      if (longestSrc) {
+        longestSrc.onended = function () {
+          try { voiceGain.disconnect(); } catch (_) {}
+        };
+      }
+      this.activeVoices.push({
+        voiceGain: voiceGain,
+        stopNodes: stopNodes,
+        endTime: voiceEnd
+      });
+    }
+
     sampleOutputMonitor(dt) {
       if (!this.analyser || !this.timeDomainData) {
         return { waveform: null, peakLinear: 0, peakDb: -Infinity, clipped: false };
@@ -2478,6 +2805,34 @@ export function initBallisticsLab(exposeForTest) {
 
     enqueueShot(ev) {
       this.pendingShots.push(ev);
+    }
+
+    triggerRechamberEffect(weapon, prevBall, st) {
+      if (!weapon || weapon.ejectStyle === 'none' || weapon.isRevolver || weapon.isFlintlock || weapon.isCaseless) {
+        return;
+      }
+      const suppMode = resolveSuppressorMode(weapon, st ? st.suppressorMode : 'none');
+      const rangeMeters = (st && st.rangeMeters) || 50;
+      const geom = this._getGeometry(weapon, suppMode, rangeMeters);
+      const s = geom.s;
+      const pivot = this._getPivot(weapon, geom);
+      const ejectRawX = weapon.ejectDown ? (geom.barrelTipX - 66 * s) : (geom.barrelTipX - (weapon.canStyle === 'pistol' ? 42 : 76) * s);
+      const ejectRawY = weapon.ejectDown ? (geom.boreY + 26 * s) : (geom.boreY - 2 * s);
+      const ejectPos = transformMuzzlePoint(ejectRawX, ejectRawY, pivot.x, pivot.y, this.recoilX, this.climbAngle);
+      if (this.casings.length >= 70) this.casings.shift();
+      this.casings.push({
+        x: ejectPos.x,
+        y: ejectPos.y,
+        vx: weapon.ejectDown ? (-14 + (Math.random() - 0.5) * 14) : (-32 - Math.random() * 24),
+        vy: weapon.ejectDown ? (78 + Math.random() * 25) : (-105 - Math.random() * 35),
+        angle: (Math.random() - 0.5) * 0.4,
+        spin: (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 8),
+        style: weapon.ejectStyle,
+        ammoVis: prevBall && prevBall.visual ? prevBall.visual : null,
+        isLiveEject: true,
+        life: 1.0,
+        maxLife: 0.95
+      });
     }
 
     clearPending() {
@@ -2770,7 +3125,7 @@ export function initBallisticsLab(exposeForTest) {
       const weapon = WEAPONS[ev.weaponId] || WEAPONS.m4a1;
       const supp = computeSuppressionMetrics(weapon, ev.suppressorMode, ev.wipeIntegrity, ev.wipeWetMode, ev.wetFluid);
       const rangeMeters = ev.rangeMeters || this.getState().rangeMeters || 50;
-      const ball = computeBallistics(weapon, ev.ammoMode, ev.shotgunPayload, rangeMeters);
+      const ball = computeBallistics(weapon, ev.ammoMode, ev.ammoTypeId || ev.shotgunPayload, rangeMeters);
       const geom = this._getGeometry(weapon, supp.mode, rangeMeters);
       const s = geom.s;
       const timeScale = ev.timeScale || 1;
@@ -2787,7 +3142,7 @@ export function initBallisticsLab(exposeForTest) {
       const boreAngle = -launchClimb;
 
       // Recoil & mechanical action kinematics
-      const suppRecoilScale = supp.mode !== 'none' ? 0.88 : 1.0;
+      const suppRecoilScale = (supp.mode !== 'none' ? 0.88 : 1.0) * (ball.recoilMult || 1.0);
       if (ev.isHyperburst && ev.burstTotal > 1) {
         if (ev.burstStep < ev.burstTotal) {
           this.recoilVelX -= weapon.recoilImpulse * 28 * 0.22 * suppRecoilScale;
@@ -2878,6 +3233,8 @@ export function initBallisticsLab(exposeForTest) {
             angle: Math.random() * Math.PI * 2,
             spin: (Math.random() > 0.5 ? 1 : -1) * (12 + Math.random() * 14),
             style: weapon.ejectStyle,
+            ammoVis: ball.visual,
+            isLiveEject: false,
             life: 1.0,
             maxLife: 0.95
           });
@@ -2906,12 +3263,19 @@ export function initBallisticsLab(exposeForTest) {
 
       // Spawn projectiles from transformed barrel crown aligned along boreAngle
       const isSuppressed = supp.mode !== 'none';
+      const pk = ball.payloadKind;
+      const isShotSwarm = weapon.isShotgun && (pk === 'buckshot' || pk === 'birdshot' || pk === 'flechette');
 
-      if (weapon.isShotgun && ev.shotgunPayload === 'buckshot') {
-        const spreadHalf = isSuppressed ? 0.021 : 0.028; // tighter choke with Salvo suppressor
-        for (let p = 0; p < 9; p++) {
+      if (isShotSwarm) {
+        const count = pk === 'birdshot' ? 16 : pk === 'flechette' ? 10 : 9;
+        const spreadHalf = pk === 'birdshot'
+          ? (isSuppressed ? 0.038 : 0.052)
+          : pk === 'flechette'
+            ? (isSuppressed ? 0.011 : 0.015)
+            : (isSuppressed ? 0.021 : 0.028);
+        for (let p = 0; p < count; p++) {
           if (this.bullets.length >= 220) this.bullets.shift();
-          const ang = boreAngle + ((p - 4) / 4) * spreadHalf + (Math.random() - 0.5) * 0.008;
+          const ang = boreAngle + ((p - (count - 1) * 0.5) / Math.max(1, (count - 1) * 0.5)) * spreadHalf + (Math.random() - 0.5) * 0.008;
           const vInit = ball.velMs * (0.97 + Math.random() * 0.06);
           const b = {
             x: crown.x,
@@ -2936,10 +3300,12 @@ export function initBallisticsLab(exposeForTest) {
             yaw: (Math.random() - 0.5) * 0.02,
             yawVel: 0,
             spinPhase: Math.random() * Math.PI * 2,
-            isPellet: true,
+            isPellet: pk !== 'flechette',
+            isBirdshot: pk === 'birdshot',
+            isFlechette: pk === 'flechette',
             isSlug: false,
             heavy: false,
-            len: 10,
+            len: pk === 'flechette' ? 18 : 10,
             frameTrailPx: 0,
             nextChamberIdx: isSuppressed ? 0 : 6,
             passedWipes: false,
@@ -2954,7 +3320,7 @@ export function initBallisticsLab(exposeForTest) {
           this.bullets.push(b);
         }
 
-        // Plastic shot wad separating right behind buckshot cloud
+        // Plastic shot wad separating right behind swarm
         if (this.wads.length >= 30) this.wads.shift();
         const wadVelMs = ball.velMs * 0.92;
         const wd = {
@@ -3009,9 +3375,11 @@ export function initBallisticsLab(exposeForTest) {
           yawVel: -yawInit * 18,
           spinPhase: Math.random() * Math.PI * 2,
           isPellet: false,
-          isSlug: weapon.isShotgun && ev.shotgunPayload === 'slug',
+          isSlug: pk === 'slug',
+          isBall: pk === 'ball' || pk === 'buck_and_ball',
+          isTracer: ball.isTracer,
           heavy: weapon.id === 'ak47' || weapon.id === 'mg42' || weapon.id === 'm134',
-          len: ball.isSupersonic ? 48 : 28,
+          len: ball.isTracer ? 64 : (ball.isSupersonic ? 48 : 28),
           frameTrailPx: 0,
           nextChamberIdx: isSuppressed ? 0 : 6,
           passedWipes: false,
@@ -3024,6 +3392,28 @@ export function initBallisticsLab(exposeForTest) {
         };
         this._stepBulletKinematics(b, geom, simAge, isSuppressed, true);
         this.bullets.push(b);
+
+        // Muskets loaded with Buck & Ball launch 3 extra buckshot pellets alongside the primary .69 ball
+        if (pk === 'buck_and_ball') {
+          for (let bk = 0; bk < 3; bk++) {
+            if (this.bullets.length >= 220) this.bullets.shift();
+            const bkAng = boreAngle + (bk - 1) * 0.022 + (Math.random() - 0.5) * 0.01;
+            const bkVel = ball.velMs * (0.94 + Math.random() * 0.05);
+            const pb = {
+              x: crown.x, y: crown.y, canOriginX: crown.x, canOriginY: crown.y,
+              canDistPx: 0, canLenPx: geom.canLen, launchX: canExit.x, launchY: canExit.y,
+              boreAngle: boreAngle, velMs: Math.cos(bkAng) * bkVel, vyMs: Math.sin(bkAng) * bkVel,
+              vx: Math.cos(bkAng) * bkVel * geom.pxPerMeter, vy: Math.sin(bkAng) * bkVel * geom.vertPxPerMeter,
+              distM: 0, dropM: 0, kDrag: 0.0085, mach: ball.mach, isSupersonic: ball.isSupersonic,
+              machAngleRad: ball.machAngleRad, yaw: 0, yawVel: 0, spinPhase: 0,
+              isPellet: true, isSlug: false, heavy: false, len: 10, frameTrailPx: 0,
+              nextChamberIdx: 6, passedWipes: false, exitedCan: true,
+              weapon: weapon, supp: supp, ball: ball, canOxygen: 0, timeScale: timeScale
+            };
+            this._stepBulletKinematics(pb, geom, simAge, false, false);
+            this.bullets.push(pb);
+          }
+        }
       }
 
       if (!isSuppressed) {
@@ -3720,10 +4110,26 @@ export function initBallisticsLab(exposeForTest) {
         ctx.translate(b.x, b.y);
         ctx.rotate(flightAngle + b.yaw);
 
-        if (b.isPellet) {
+        if (b.isFlechette) {
+          ctx.strokeStyle = schlieren ? '#ffffff' : 'rgba(203, 213, 225, 0.72)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(-14, 0);
+          ctx.lineTo(3, 0);
+          ctx.stroke();
+          ctx.fillStyle = schlieren ? '#ffffff' : '#cbd5e1';
+          ctx.beginPath();
+          ctx.moveTo(-7, -1.5);
+          ctx.lineTo(6, 0);
+          ctx.lineTo(-7, 1.5);
+          ctx.lineTo(-9, -2.5);
+          ctx.lineTo(-9, 2.5);
+          ctx.closePath();
+          ctx.fill();
+        } else if (b.isPellet) {
           ctx.fillStyle = schlieren ? '#e2e8f0' : '#cbd5e1';
           ctx.beginPath();
-          ctx.arc(0, 0, 2.0, 0, Math.PI * 2);
+          ctx.arc(0, 0, b.isBirdshot ? 1.45 : 2.0, 0, Math.PI * 2);
           ctx.fill();
         } else {
           const tailLen = Math.max(b.len, (b.frameTrailPx || 0) * 0.92);
@@ -3731,6 +4137,10 @@ export function initBallisticsLab(exposeForTest) {
           if (schlieren) {
             grad.addColorStop(0, 'rgba(226, 232, 240, 0)');
             grad.addColorStop(1, 'rgba(255, 255, 255, 0.85)');
+          } else if (b.isTracer) {
+            grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+            grad.addColorStop(0.55, 'rgba(239, 68, 68, 0.88)');
+            grad.addColorStop(1, 'rgba(254, 240, 138, 1.0)');
           } else if (!b.isSupersonic) {
             grad.addColorStop(0, 'rgba(148, 163, 184, 0)');
             grad.addColorStop(1, 'rgba(251, 191, 36, 0.65)');
@@ -3741,7 +4151,7 @@ export function initBallisticsLab(exposeForTest) {
           }
 
           ctx.strokeStyle = grad;
-          ctx.lineWidth = b.isSlug || b.heavy ? 2.8 : 2.1;
+          ctx.lineWidth = b.isTracer ? 3.2 : (b.isSlug || b.heavy ? 2.8 : 2.1);
           ctx.beginPath();
           ctx.moveTo(-tailLen, 0);
           ctx.lineTo(-4, 0);
@@ -3751,9 +4161,14 @@ export function initBallisticsLab(exposeForTest) {
           const glint = 0.72 + 0.28 * Math.sin(b.spinPhase);
           ctx.fillStyle = schlieren
             ? '#ffffff'
-            : 'rgba(253, 224, 71, ' + glint.toFixed(3) + ')';
-          if (b.isSlug) {
+            : (b.isTracer ? '#ef4444' : 'rgba(253, 224, 71, ' + glint.toFixed(3) + ')');
+          if (b.isBall) {
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.1, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (b.isSlug) {
             this._traceRoundRect(ctx, -8, -2.6, 10, 5.2, 2);
+            ctx.fill();
           } else {
             ctx.beginPath();
             ctx.moveTo(-6, -1.7);
@@ -3762,8 +4177,8 @@ export function initBallisticsLab(exposeForTest) {
             ctx.lineTo(1, 1.5);
             ctx.lineTo(-6, 1.7);
             ctx.closePath();
+            ctx.fill();
           }
-          ctx.fill();
         }
         ctx.restore();
       }
@@ -6478,21 +6893,33 @@ export function initBallisticsLab(exposeForTest) {
       for (let i = 0; i < this.casings.length; i++) {
         const c = this.casings[i];
         const alpha = Math.min(1, c.life * 1.8);
+        const vis = c.ammoVis || null;
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.rotate(c.angle);
-        if (c.style === 'hull12') {
-          // Red plastic 12ga hull with brass head
-          ctx.fillStyle = 'rgba(220, 38, 38, ' + alpha.toFixed(3) + ')';
+        ctx.globalAlpha = alpha;
+        if (c.style === 'hull12' || c.style === 'shell12') {
+          ctx.fillStyle = (vis && vis.hullColor) ? vis.hullColor : '#dc2626';
           ctx.fillRect(-6, -2.6, 9.5, 5.2);
-          ctx.fillStyle = 'rgba(234, 179, 8, ' + alpha.toFixed(3) + ')';
+          ctx.fillStyle = '#eab308';
           ctx.fillRect(-6, -2.6, 3.2, 5.2);
         } else {
           const len = c.style === 'brass762' ? 10.5 : c.style === 'brass556' ? 9.5 : 7.5;
-          ctx.fillStyle = 'rgba(217, 163, 42, ' + alpha.toFixed(3) + ')';
+          const isSteel = vis && vis.caseStyle === 'steel';
+          const isNickel = vis && vis.caseStyle === 'nickel';
+          ctx.fillStyle = isSteel ? '#52634d' : isNickel ? '#cbd5e1' : '#d9a32a';
           ctx.fillRect(-len / 2, -1.7, len, 3.4);
-          ctx.fillStyle = 'rgba(253, 224, 71, ' + (alpha * 0.85).toFixed(3) + ')';
+          ctx.fillStyle = isSteel ? '#6b7d65' : isNickel ? '#f8fafc' : '#fde047';
           ctx.fillRect(-len / 2, -1.7, 2.4, 3.4);
+          if (c.isLiveEject) {
+            ctx.fillStyle = (vis && vis.tipColor) || (vis && vis.leadNose ? '#94a3b8' : '#c87544');
+            ctx.beginPath();
+            ctx.moveTo(len / 2, -1.5);
+            ctx.lineTo(len / 2 + 4.2, 0);
+            ctx.lineTo(len / 2, 1.5);
+            ctx.closePath();
+            ctx.fill();
+          }
         }
         ctx.restore();
       }
@@ -6500,7 +6927,8 @@ export function initBallisticsLab(exposeForTest) {
 
     _drawHud(ctx, w, state, supp, monitor, p, schlieren) {
       const cyc = this.activeCycle;
-      const isHyperActive = Boolean(cyc && cyc.active && cyc.isHyperburst && cyc.activeRpm > 0);
+      const isRechamber = Boolean(cyc && cyc.active && cyc.isRechamber);
+      const isHyperActive = Boolean(cyc && cyc.active && !isRechamber && cyc.isHyperburst && cyc.activeRpm > 0);
       const displayRpm = isHyperActive ? cyc.activeRpm : state.rpm;
       const effRpm = Math.round(displayRpm * state.timeScale);
       const rps = (effRpm / 60).toFixed(1);
@@ -6515,9 +6943,9 @@ export function initBallisticsLab(exposeForTest) {
         ? Math.max(0, state.nextReadySimSec - state.simClockSec) / Math.max(0.0005, state.timeScale)
         : 0;
       const cyclePct = cyc && cyc.active ? Math.min(99, Math.max(0, Math.round(cyc.prog * 100))) : 0;
-      const cycleSuffix = remReal > 0.12 && cyc && cyc.active
-        ? ' \u00B7 CYCLING ' + cyclePct + '%'
-        : '';
+      const cycleSuffix = isRechamber
+        ? (' \u00B7 RECHAMBERING ' + cyclePct + '%')
+        : (remReal > 0.12 && cyc && cyc.active ? ' \u00B7 CYCLING ' + cyclePct + '%' : '');
       const burstTag = isHyperActive && cyc.burstTotal > 1 ? ' [' + cyc.burstTotal + '-Rd ' + cyc.burstStep + '/' + cyc.burstTotal + ']' : '';
       const maxBoxW = Math.max(160, w - 16);
       let line1 = state.weapon.name + ' \u00B7 ' + displayRpm + ' RPM' + burstTag + ' (' + scaleLabel + ', ' + rps + ' rps)';
@@ -6690,7 +7118,7 @@ export function initBallisticsLab(exposeForTest) {
       );
       const prog = cyc.prog;
       const active = cyc.active;
-      const burn = active && prog < 0.22 ? Math.sin((prog / 0.22) * Math.PI) : 0;
+      const burn = (!cyc.isRechamber && active && prog < 0.22) ? Math.sin((prog / 0.22) * Math.PI) : 0;
       const unlock = !active ? 0 : prog < 0.14 ? prog / 0.14 : prog < 0.56 ? 1 : Math.max(0, 1 - (prog - 0.56) / 0.44);
       const stroke = !active
         ? 0
@@ -6701,13 +7129,9 @@ export function initBallisticsLab(exposeForTest) {
             : prog < 0.92
               ? Math.cos(((prog - 0.48) / 0.44) * (Math.PI * 0.5))
               : 0;
-      const hammer = !active
-        ? 0
-        : prog < 0.18
-          ? prog / 0.18
-          : prog < 0.65
-            ? 1
-            : Math.max(0, 1 - (prog - 0.65) / 0.35);
+      const hammer = (!cyc.isRechamber && active)
+        ? (prog < 0.18 ? prog / 0.18 : prog < 0.65 ? 1 : Math.max(0, 1 - (prog - 0.65) / 0.35))
+        : 0;
       return {
         prog: prog,
         active: active,
@@ -6718,11 +7142,28 @@ export function initBallisticsLab(exposeForTest) {
         burstStep: cyc.burstStep,
         burstTotal: cyc.burstTotal,
         isHyperburst: cyc.isHyperburst,
+        isRechamber: Boolean(cyc.isRechamber),
+        rechamberLabel: cyc.rechamberLabel || '',
+        prevAmmo: cyc.prevAmmo || null,
+        nextAmmo: cyc.nextAmmo || null,
         activeRpm: cyc.activeRpm
       };
     }
 
     getPhaseText(weapon, kin) {
+      if (kin.active && kin.isRechamber) {
+        const pctR = Math.round(kin.prog * 100);
+        const lbl = kin.rechamberLabel || 'New Load';
+        if (weapon.isFlintlock) {
+          return (kin.prog < 0.38 ? 'Unload Worm & Clear Bore -> ' : 'Ramrod Seat ') + lbl + ' ' + pctR + '%';
+        }
+        if (weapon.isRevolver) {
+          return (kin.prog < 0.44 ? 'Eject Live Cylinder -> ' : 'Load ') + lbl + ' ' + pctR + '%';
+        }
+        if (kin.prog < 0.44) return 'Rack & Eject Live Round ' + pctR + '%';
+        if (kin.prog < 0.90) return 'Chamber ' + lbl + ' ' + pctR + '%';
+        return 'Lock Breech (' + lbl + ') ' + pctR + '%';
+      }
       if (!kin.active) {
         if (
           weapon.actionType === 'open_bolt_piston_mg' ||
@@ -6936,11 +7377,15 @@ export function initBallisticsLab(exposeForTest) {
       this._drawHatchedWall(ctx, x0, cy + boreR, len, wallT, p, schlieren);
     }
 
-    _drawCartridge(ctx, x, y, len, r, kind, p, mode) {
+    _drawCartridge(ctx, x, y, rawLen, r, kind, p, mode, visOpt) {
       const rr = Math.max(2, r);
+      const vis = visOpt || this._cartVisOverride || this._activeAmmoVis || null;
+      const lenScale = (vis && Number.isFinite(vis.caseLenScale) && mode !== 'bullet') ? vis.caseLenScale : 1.0;
+      const len = rawLen * lenScale;
       const m = mode === true ? 'bullet' : (mode === 'spent' || mode === 'bullet' || mode === 'live' ? mode : 'live');
       if (kind === 'ball') {
         if (m === 'spent') return;
+        const pk = vis && vis.payloadKind;
         if (m === 'live') {
           ctx.fillStyle = p.gunLight;
           for (let k = 0; k < 10; k++) {
@@ -6954,8 +7399,17 @@ export function initBallisticsLab(exposeForTest) {
         g.addColorStop(1, p.steelDark);
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(x, y, rr, 0, Math.PI * 2);
+        ctx.arc(x, y, rr * (pk === 'buck_and_ball' ? 0.86 : 1.0), 0, Math.PI * 2);
         ctx.fill();
+        if (pk === 'buck_and_ball') {
+          ctx.fillStyle = p.steelSilver;
+          const bOff = [[rr * 1.15, -rr * 0.48], [rr * 1.38, 0], [rr * 1.15, rr * 0.48]];
+          for (let bk = 0; bk < bOff.length; bk++) {
+            ctx.beginPath();
+            ctx.arc(x + bOff[bk][0], y + bOff[bk][1], Math.max(1, rr * 0.34), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
         return;
       }
 
@@ -6964,71 +7418,111 @@ export function initBallisticsLab(exposeForTest) {
       const caseLen = len - noseLen;
 
       if (kind === 'shotgun') {
+        const hullCol = (vis && vis.hullColor) || p.hullRed;
+        const hullLt = (vis && vis.hullLight) || p.hullRedLight;
+        const pk = (vis && vis.payloadKind) || 'buckshot';
         if (m === 'bullet') {
-          // Plastic shot-cup wad + lead/steel buckshot pellets flying down bore (never a copper pistol nose)
           const wadW = Math.max(4, noseLen * 0.55);
           ctx.fillStyle = p.steelSilver;
           ctx.fillRect(x, y - rr * 0.82, wadW, rr * 1.64);
-          ctx.fillStyle = p.steelBright;
-          const pelletOffsets = [
-            [wadW + rr * 0.65, -rr * 0.55],
-            [wadW + rr * 1.35, -rr * 0.15],
-            [wadW + rr * 0.85, rr * 0.48],
-            [wadW + rr * 1.85, -rr * 0.50],
-            [wadW + rr * 1.75, rr * 0.42]
-          ];
-          for (let pe = 0; pe < pelletOffsets.length; pe++) {
-            ctx.beginPath();
-            ctx.arc(x + pelletOffsets[pe][0], y + pelletOffsets[pe][1], Math.max(1, rr * 0.25), 0, Math.PI * 2);
-            ctx.fill();
+          if (pk === 'slug') {
+            ctx.fillStyle = p.steelBright;
+            ctx.fillRect(x + wadW + 1, y - rr * 0.72, noseLen * 0.95, rr * 1.44);
+          } else if (pk === 'flechette') {
+            ctx.fillStyle = p.steelBright;
+            for (let fl = -1; fl <= 1; fl++) {
+              ctx.beginPath();
+              ctx.moveTo(x + wadW + 2, y + fl * rr * 0.48 - 1.2);
+              ctx.lineTo(x + wadW + noseLen * 1.25, y + fl * rr * 0.48);
+              ctx.lineTo(x + wadW + 2, y + fl * rr * 0.48 + 1.2);
+              ctx.closePath();
+              ctx.fill();
+            }
+          } else {
+            ctx.fillStyle = p.steelBright;
+            const pelletOffsets = pk === 'birdshot'
+              ? [
+                  [wadW + rr * 0.5, -rr * 0.65], [wadW + rr * 1.1, -rr * 0.35],
+                  [wadW + rr * 0.7, 0], [wadW + rr * 1.3, 0.25 * rr],
+                  [wadW + rr * 0.6, rr * 0.62], [wadW + rr * 1.65, -rr * 0.52],
+                  [wadW + rr * 1.75, rr * 0.52], [wadW + rr * 2.1, -rr * 0.1]
+                ]
+              : [
+                  [wadW + rr * 0.65, -rr * 0.55],
+                  [wadW + rr * 1.35, -rr * 0.15],
+                  [wadW + rr * 0.85, rr * 0.48],
+                  [wadW + rr * 1.85, -rr * 0.50],
+                  [wadW + rr * 1.75, rr * 0.42]
+                ];
+            for (let pe = 0; pe < pelletOffsets.length; pe++) {
+              ctx.beginPath();
+              ctx.arc(x + pelletOffsets[pe][0], y + pelletOffsets[pe][1], Math.max(0.8, rr * (pk === 'birdshot' ? 0.18 : 0.25)), 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
           return;
         }
         if (m === 'spent') {
-          // Empty uncrimped red hull with hollow open mouth & zero pellets
           const brassW = len * 0.24;
           const hullW = len * 0.72;
           ctx.fillStyle = p.brassLight;
           ctx.fillRect(x - 1.5, y - rr * 1.12, 2.2, rr * 2.24);
           ctx.fillStyle = p.brass;
           ctx.fillRect(x, y - rr, brassW, rr * 2);
-          ctx.fillStyle = p.hullRed;
+          ctx.fillStyle = hullCol;
           ctx.fillRect(x + brassW, y - rr, hullW, rr * 2);
-          ctx.fillStyle = p.hullRedLight;
+          ctx.fillStyle = hullLt;
           ctx.fillRect(x + brassW, y - rr * 0.72, hullW, rr * 0.34);
           ctx.fillStyle = '#090d14';
           ctx.fillRect(x + len * 0.88, y - rr * 0.76, len * 0.08, rr * 1.52);
           return;
         }
-        // Live shotshell: brass rim/head + crimped red hull + cutaway pellets
+        // Live shotshell: brass rim/head + colored hull + internal payload visual
         ctx.fillStyle = p.brassLight;
         ctx.fillRect(x - 1.5, y - rr * 1.12, 2.2, rr * 2.24);
         ctx.fillStyle = p.brass;
         ctx.fillRect(x, y - rr, caseLen * 0.28, rr * 2);
-        ctx.fillStyle = p.hullRed;
+        ctx.fillStyle = hullCol;
         ctx.fillRect(x + caseLen * 0.28, y - rr, caseLen * 0.72 + noseLen, rr * 2);
-        ctx.fillStyle = p.hullRedLight;
+        ctx.fillStyle = hullLt;
         ctx.fillRect(x + caseLen * 0.28, y - rr * 0.7, caseLen * 0.72 + noseLen, rr * 0.35);
         ctx.fillStyle = p.steelBright;
-        for (let pe = 0; pe < 3; pe++) {
-          ctx.beginPath();
-          ctx.arc(x + len * 0.76 + (pe % 2) * rr * 0.6, y + (pe - 1) * rr * 0.48, Math.max(1, rr * 0.28), 0, Math.PI * 2);
-          ctx.fill();
+        if (pk === 'slug') {
+          ctx.fillRect(x + len * 0.72, y - rr * 0.62, len * 0.22, rr * 1.24);
+        } else if (pk === 'flechette') {
+          for (let fl = -1; fl <= 1; fl++) {
+            ctx.fillRect(x + len * 0.68, y + fl * rr * 0.42 - 0.8, len * 0.26, 1.6);
+          }
+        } else {
+          const pCnt = pk === 'birdshot' ? 5 : 3;
+          for (let pe = 0; pe < pCnt; pe++) {
+            const oy = pk === 'birdshot' ? ((pe - 2) * rr * 0.32) : ((pe - 1) * rr * 0.48);
+            ctx.beginPath();
+            ctx.arc(x + len * 0.76 + (pe % 2) * rr * 0.5, y + oy, Math.max(0.8, rr * (pk === 'birdshot' ? 0.19 : 0.28)), 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         return;
       }
 
       if (kind === 'nagant') {
+        const isWc = vis && vis.profile === 'wadcutter';
+        const projCol = (vis && vis.leadNose) ? p.steelSilver : p.copper;
         if (m === 'bullet') {
           const bLen = len * 0.42;
           const pr = rr * 0.68;
-          ctx.fillStyle = p.copper;
+          ctx.fillStyle = projCol;
           ctx.beginPath();
           ctx.moveTo(x, y - pr);
-          ctx.lineTo(x + bLen * 0.58, y - pr);
-          ctx.lineTo(x + bLen, y - pr * 0.42);
-          ctx.lineTo(x + bLen, y + pr * 0.42);
-          ctx.lineTo(x + bLen * 0.58, y + pr);
+          if (isWc) {
+            ctx.lineTo(x + bLen, y - pr * 0.92);
+            ctx.lineTo(x + bLen, y + pr * 0.92);
+          } else {
+            ctx.lineTo(x + bLen * 0.58, y - pr);
+            ctx.lineTo(x + bLen, y - pr * 0.42);
+            ctx.lineTo(x + bLen, y + pr * 0.42);
+            ctx.lineTo(x + bLen * 0.58, y + pr);
+          }
           ctx.lineTo(x, y + pr);
           ctx.closePath();
           ctx.fill();
@@ -7073,7 +7567,7 @@ export function initBallisticsLab(exposeForTest) {
           return;
         }
 
-        // Powder charge bed behind bullet + copper truncated-cone projectile seated strictly inside brass mouth
+        // Powder charge bed behind bullet + recessed projectile seated strictly inside brass mouth
         ctx.fillStyle = '#334155';
         ctx.fillRect(x + 3.5, y - rr * 0.56, Math.max(1, len * 0.36 - 3.5), rr * 1.12);
 
@@ -7081,13 +7575,18 @@ export function initBallisticsLab(exposeForTest) {
         const bX1 = x + len * 0.82;
         const bMid = bX0 + (bX1 - bX0) * 0.58;
         const pr = rr * 0.64;
-        ctx.fillStyle = p.copper;
+        ctx.fillStyle = projCol;
         ctx.beginPath();
         ctx.moveTo(bX0, y - pr);
-        ctx.lineTo(bMid, y - pr);
-        ctx.lineTo(bX1, y - pr * 0.42);
-        ctx.lineTo(bX1, y + pr * 0.42);
-        ctx.lineTo(bMid, y + pr);
+        if (isWc) {
+          ctx.lineTo(bX1, y - pr * 0.92);
+          ctx.lineTo(bX1, y + pr * 0.92);
+        } else {
+          ctx.lineTo(bMid, y - pr);
+          ctx.lineTo(bX1, y - pr * 0.42);
+          ctx.lineTo(bX1, y + pr * 0.42);
+          ctx.lineTo(bMid, y + pr);
+        }
         ctx.lineTo(bX0, y + pr);
         ctx.closePath();
         ctx.fill();
@@ -7095,11 +7594,14 @@ export function initBallisticsLab(exposeForTest) {
       }
 
       const neckHalfH = kind === 'rifle' ? rr * 0.65 : kind === 'rimmed' ? rr * 0.72 : rr;
+      const caseStyle = (vis && vis.caseStyle) || 'brass';
+      const rimCol = caseStyle === 'steel' ? p.gunLight : caseStyle === 'nickel' ? p.steelBright : p.brassLight;
+      const caseCol = caseStyle === 'steel' ? p.oliveDrab : caseStyle === 'nickel' ? p.steelSilver : p.brass;
       if (m !== 'bullet') {
-        // Rim + Brass case body (identical casing geometry for live & spent)
-        ctx.fillStyle = p.brassLight;
+        // Rim + Case body (brass, nickel, or lacquered steel)
+        ctx.fillStyle = rimCol;
         ctx.fillRect(x - 1.5, y - rr * (kind === 'rimmed' ? 1.18 : 1.04), 2.5, rr * (kind === 'rimmed' ? 2.36 : 2.08));
-        ctx.fillStyle = p.brass;
+        ctx.fillStyle = caseCol;
         if (kind === 'rifle' || kind === 'rimmed') {
           ctx.beginPath();
           ctx.moveTo(x + 1, y - rr);
@@ -7114,7 +7616,6 @@ export function initBallisticsLab(exposeForTest) {
           ctx.fillRect(x + 1, y - rr, caseLen - 1, rr * 2);
         }
         if (m === 'spent') {
-          // Powder soot + hollow dark open case mouth (zero projectile inside)
           const sootW = Math.max(2.5, caseLen * 0.14);
           ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
           ctx.fillRect(x + caseLen - sootW, y - neckHalfH, sootW, neckHalfH * 2);
@@ -7125,19 +7626,26 @@ export function initBallisticsLab(exposeForTest) {
         }
       }
 
-      // Copper projectile nose ('live' seated in case neck, or 'bullet' flying down bore)
+      // Projectile nose ('live' seated in case neck, or 'bullet' flying down bore)
       const tipX0 = m === 'bullet' ? x : (x + caseLen);
       const pr = kind === 'rifle' ? rr * 0.65 : kind === 'rimmed' ? rr * 0.72 : rr * 0.92;
-      ctx.fillStyle = p.copper;
+      const prof = (vis && vis.profile) || 'fmj_rn';
+      const bodyCol = (vis && vis.leadNose) ? p.steelSilver : p.copper;
+      ctx.fillStyle = bodyCol;
       ctx.beginPath();
-      if (kind === 'rifle') {
+      if (prof === 'wadcutter') {
+        ctx.moveTo(tipX0, y - pr);
+        ctx.lineTo(tipX0 + noseLen * 0.82, y - pr * 0.86);
+        ctx.lineTo(tipX0 + noseLen * 0.82, y + pr * 0.86);
+        ctx.lineTo(tipX0, y + pr);
+      } else if (prof === 'fn' || prof === 'jhp' || prof === 'soft_point' || kind === 'rimmed') {
+        ctx.moveTo(tipX0, y - pr);
+        ctx.lineTo(tipX0 + noseLen * 0.94, y - pr * 0.36);
+        ctx.lineTo(tipX0 + noseLen * 0.94, y + pr * 0.36);
+        ctx.lineTo(tipX0, y + pr);
+      } else if (kind === 'rifle' || prof === 'spitzer' || prof === 'ap' || prof === 'tracer' || prof === 'match_otm') {
         ctx.moveTo(tipX0, y - pr);
         ctx.lineTo(tipX0 + noseLen, y);
-        ctx.lineTo(tipX0, y + pr);
-      } else if (kind === 'rimmed') {
-        ctx.moveTo(tipX0, y - pr);
-        ctx.lineTo(tipX0 + noseLen, y - pr * 0.25);
-        ctx.lineTo(tipX0 + noseLen, y + pr * 0.25);
         ctx.lineTo(tipX0, y + pr);
       } else {
         ctx.moveTo(tipX0, y - pr);
@@ -7145,6 +7653,27 @@ export function initBallisticsLab(exposeForTest) {
       }
       ctx.closePath();
       ctx.fill();
+
+      // Bullet-tip identification markings & hollow-point cavity
+      if (prof === 'jhp') {
+        ctx.fillStyle = '#090d14';
+        ctx.fillRect(tipX0 + noseLen * 0.72, y - pr * 0.28, noseLen * 0.24, pr * 0.56);
+      } else if (prof === 'soft_point') {
+        ctx.fillStyle = p.steelSilver;
+        ctx.fillRect(tipX0 + noseLen * 0.66, y - pr * 0.32, noseLen * 0.28, pr * 0.64);
+      } else if (vis && vis.tipColor) {
+        ctx.fillStyle = vis.tipColor;
+        ctx.beginPath();
+        ctx.moveTo(tipX0 + noseLen * 0.58, y - pr * 0.42);
+        ctx.lineTo(tipX0 + noseLen, y);
+        ctx.lineTo(tipX0 + noseLen * 0.58, y + pr * 0.42);
+        ctx.closePath();
+        ctx.fill();
+        if (vis.tipBand) {
+          ctx.fillStyle = vis.tipBand;
+          ctx.fillRect(tipX0 + noseLen * 0.44, y - pr * 0.48, noseLen * 0.16, pr * 0.96);
+        }
+      }
     }
 
     _drawPhaseCartridgeCycle(ctx, kin, chX, chY, cLen, cR, kind, p, ejectDirUp, magFeedX, magFeedY, opts) {
@@ -7163,31 +7692,32 @@ export function initBallisticsLab(exposeForTest) {
       const rearX = Math.min(magFeedX, chX - cLen - 4 * sc);
 
       const self = this;
-      function drawRotated(cartX, cartY, rotRad, mode) {
+      function drawRotated(cartX, cartY, rotRad, mode, visOpt) {
         if (Math.abs(rotRad) < 1e-4) {
-          self._drawCartridge(ctx, cartX, cartY, cLen, cR, kind, p, mode);
+          self._drawCartridge(ctx, cartX, cartY, cLen, cR, kind, p, mode, visOpt);
           return;
         }
         ctx.save();
         ctx.translate(cartX + cLen * 0.45, cartY);
         ctx.rotate(rotRad);
-        self._drawCartridge(ctx, -cLen * 0.45, 0, cLen, cR, kind, p, mode);
+        self._drawCartridge(ctx, -cLen * 0.45, 0, cLen, cR, kind, p, mode, visOpt);
         ctx.restore();
       }
 
-      function drawStraightExtractAndEject(exT) {
-        // Primary axial extraction: spent empty brass slides strictly horizontally out of the chamber before ejector kicks it clear
+      function drawStraightExtractAndEject(exT, modeOverride, visOpt) {
+        const cartMode = modeOverride || 'spent';
+        // Primary axial extraction: case slides strictly horizontally out of chamber before ejector kicks it clear
         const clearX = chX - (caseLen + 5 * sc);
         if (exT <= 0.56) {
           const u = exT / 0.56;
           const exX = chX + (clearX - chX) * u;
-          self._drawCartridge(ctx, exX, chY, cLen, cR, kind, p, 'spent');
+          self._drawCartridge(ctx, exX, chY, cLen, cR, kind, p, cartMode, visOpt);
         } else {
           const k = (exT - 0.56) / 0.44;
           const exX = clearX - k * 24 * sc;
           const exY = chY + (ejectDirUp ? -k * 28 * sc : k * 24 * sc);
           const rot = ejectDirUp ? -k * 0.95 : k * 0.85;
-          drawRotated(exX, exY, rot, 'spent');
+          drawRotated(exX, exY, rot, cartMode, visOpt);
         }
       }
 
@@ -7200,6 +7730,55 @@ export function initBallisticsLab(exposeForTest) {
         ctx.lineTo(chX, chY + cR + 7 * sc);
         ctx.closePath();
         ctx.fill();
+      }
+
+      if (kin.isRechamber && kin.active) {
+        const prevVis = kin.prevAmmo || this._activeAmmoVis;
+        const nextVis = kin.nextAmmo || this._activeAmmoVis;
+        const isOpenBolt = feedStyle === 'open_bolt_mag_ramp' || feedStyle === 'open_bolt_belt_push' || feedStyle === 'open_bolt_belt_two_stage';
+        if (isOpenBolt) {
+          const isBelt = feedStyle !== 'open_bolt_mag_ramp';
+          const fy = isBelt ? beltY : magFeedY;
+          const swapY = kin.prog < 0.44
+            ? fy + (isBelt ? -12 : 12) * sc * (kin.prog / 0.44)
+            : fy + (isBelt ? -12 : 12) * sc * Math.max(0, 1 - (kin.prog - 0.44) / 0.44);
+          this._drawCartridge(ctx, rearX, swapY, cLen, cR, kind, p, 'live', kin.prog < 0.44 ? prevVis : nextVis);
+          return;
+        }
+        if (kin.prog < 0.44) {
+          const exT = kin.prog / 0.44;
+          drawStraightExtractAndEject(exT, 'live', prevVis);
+        } else if (kin.prog < 0.92) {
+          const fT = (kin.prog - 0.44) / 0.48;
+          if (feedStyle === 'lifter' || feedStyle === 'long_recoil_lifter' || feedStyle === 'belt_two_stage') {
+            const startY = feedStyle === 'belt_two_stage' ? beltY : magFeedY;
+            if (fT < 0.44) {
+              const u = fT / 0.44;
+              this._drawCartridge(ctx, rearX, startY + (chY - startY) * u, cLen, cR, kind, p, 'live', nextVis);
+            } else {
+              const u = (fT - 0.44) / 0.56;
+              this._drawCartridge(ctx, rearX + (chX - rearX) * u, chY, cLen, cR, kind, p, 'live', nextVis);
+            }
+          } else if (feedStyle === 'breech_hand') {
+            const handRearX = rearX - 10 * sc;
+            this._drawCartridge(ctx, handRearX + (chX - handRearX) * fT, chY, cLen, cR, kind, p, 'live', nextVis);
+          } else {
+            const throatX = chX - cLen * 0.85;
+            const startY = (feedStyle === 'belt_push') ? beltY : magFeedY;
+            if (fT < 0.42) {
+              const u = fT / 0.42;
+              const fx = rearX + (throatX - rearX) * u;
+              const fy = startY + (chY - startY) * u;
+              drawRotated(fx, fy, (feedStyle === 'belt_push' ? 0.16 : -0.22) * Math.sin(u * Math.PI), 'live', nextVis);
+            } else {
+              const u = (fT - 0.42) / 0.58;
+              this._drawCartridge(ctx, throatX + (chX - throatX) * u, chY, cLen, cR, kind, p, 'live', nextVis);
+            }
+          }
+        } else {
+          this._drawCartridge(ctx, chX, chY, cLen, cR, kind, p, 'live', nextVis);
+        }
+        return;
       }
 
       if (feedStyle === 'open_bolt_mag_ramp') {
@@ -7535,8 +8114,8 @@ export function initBallisticsLab(exposeForTest) {
       ctx.restore();
     }
 
-    _drawTimelineStrip(ctx, x, y, w, prog, active, p, schlieren) {
-      const stages = ['IGNITE', 'UNLOCK', 'EXTRACT', 'FEED', 'LOCK'];
+    _drawTimelineStrip(ctx, x, y, w, prog, active, p, schlieren, isRechamber) {
+      const stages = isRechamber ? ['UNLOCK', 'EJECT OLD', 'FEED NEW', 'CHAMBER', 'LOCK'] : ['IGNITE', 'UNLOCK', 'EXTRACT', 'FEED', 'LOCK'];
       const segW = w / stages.length;
       ctx.save();
       ctx.fillStyle = schlieren ? 'rgba(15, 23, 42, 0.85)' : p.hudBg;
@@ -7576,6 +8155,11 @@ export function initBallisticsLab(exposeForTest) {
       const weapon = st.weapon;
       const supp = computeSuppressionMetrics(weapon, st.suppressorMode, st.wipeIntegrity, st.wipeWetMode, st.wetFluid);
       const kin = this.getCycleKinematics(st);
+      const ball = computeBallistics(weapon, st.ammoMode, st.ammoTypeId || st.shotgunPayload, st.rangeMeters);
+      this._activeAmmoVis = ball.visual;
+      this._cartVisOverride = (kin.active && kin.isRechamber && kin.prog < 0.44 && kin.prevAmmo)
+        ? kin.prevAmmo
+        : (kin.active && kin.isRechamber && kin.nextAmmo ? kin.nextAmmo : null);
 
       if (readoutEl) {
         const nextTxt = this.getPhaseText(weapon, kin);
@@ -7667,6 +8251,7 @@ export function initBallisticsLab(exposeForTest) {
       }
 
       ctx.restore();
+      this._cartVisOverride = null;
     }
 
     _drawActionMechanism(ctx, weapon, kin, ox, oy, aw, ah, p, schlieren) {
@@ -7683,7 +8268,7 @@ export function initBallisticsLab(exposeForTest) {
       const drawWall = this._drawHatchedWall.bind(this);
       const drawBore = this._drawRifledBore.bind(this);
 
-      this._drawTimelineStrip(ctx, ox + 2, oy + ah - 18, Math.max(120, aw - 4), kin.prog, kin.active, p, schlieren);
+      this._drawTimelineStrip(ctx, ox + 2, oy + ah - 18, Math.max(120, aw - 4), kin.prog, kin.active, p, schlieren, kin.isRechamber);
 
       if (act === 'muzzle_loader') {
         // Hatched iron octagon barrel + threaded steel breech plug + drilled touch hole + brass flashpan + flintlock lock
@@ -7698,11 +8283,31 @@ export function initBallisticsLab(exposeForTest) {
           ctx.stroke();
         }
 
-        // Granular black powder + patched .69 ball launching
-        const ballX = kin.active ? (kin.prog < 0.22 ? cx + (4 + (kin.prog / 0.22) * 110) * sc : cx + 8 * sc) : cx + 6 * sc;
-        this._drawCartridge(ctx, ballX, cy - 4 * sc, 26 * sc, 8.5 * sc, 'ball', p, kin.active && kin.prog > 0.05 && kin.prog < 0.22);
+        // Granular black powder + patched .69 ball (or Buck & Ball) firing / rechamber ramrod seating
+        let ballX = cx + 6 * sc;
+        let ballMode = 'live';
+        let ballVis = this._activeAmmoVis;
+        if (kin.active && kin.isRechamber) {
+          if (kin.prog < 0.38) {
+            ballX = cx + (6 + (kin.prog / 0.38) * 112) * sc;
+            ballVis = kin.prevAmmo || ballVis;
+          } else {
+            const seatU = Math.min(1, (kin.prog - 0.38) / 0.56);
+            ballX = cx + (118 - seatU * 112) * sc;
+            ballVis = kin.nextAmmo || ballVis;
+          }
+          // Ramrod pushing ball down bore during reload
+          ctx.fillStyle = p.woodLight;
+          ctx.fillRect(ballX + 10 * sc, cy - 5.5 * sc, Math.max(12, cx + 132 * sc - (ballX + 10 * sc)), 3 * sc);
+          ctx.fillStyle = p.brassLight;
+          ctx.fillRect(ballX + 8 * sc, cy - 6.5 * sc, 4 * sc, 5 * sc);
+        } else if (kin.active) {
+          ballX = kin.prog < 0.22 ? cx + (4 + (kin.prog / 0.22) * 110) * sc : cx + 8 * sc;
+          ballMode = kin.prog > 0.05 && kin.prog < 0.22 ? 'bullet' : 'live';
+        }
+        this._drawCartridge(ctx, ballX, cy - 4 * sc, 26 * sc, 8.5 * sc, 'ball', p, ballMode, ballVis);
 
-        const panFire = kin.active && kin.prog < 0.26 ? Math.sin((kin.prog / 0.26) * Math.PI) : 0;
+        const panFire = (!kin.isRechamber && kin.active && kin.prog < 0.26) ? Math.sin((kin.prog / 0.26) * Math.PI) : 0;
         this._drawGasGlow(ctx, cx - 34 * sc, cy + 16 * sc, 28 * sc, 14 * sc, panFire);
         this._drawGasGlow(ctx, cx - 18 * sc, cy - 4 * sc, 52 * sc, 13 * sc, kin.burn);
         this._drawGasFlowArrow(ctx, cx - 36 * sc, cy + 15 * sc, cx - 36 * sc, cy - 1 * sc, panFire, p.amber);
@@ -8518,7 +9123,7 @@ export function initBallisticsLab(exposeForTest) {
       } else if (act === 'open_bolt_piston_mg') {
         // M249 SAW: Open-bolt at rest! Raised bore (cy - 6*sc) leaves crisp vertical clearance for under-barrel gas cylinder + stainless piston rod
         let obOffset = -26 * sc;
-        if (kin.active) {
+        if (kin.active && !kin.isRechamber) {
           if (kin.prog < 0.14) {
             obOffset = -26 * sc * (1 - kin.prog / 0.14);
           } else if (kin.prog < 0.52) {
@@ -8528,9 +9133,9 @@ export function initBallisticsLab(exposeForTest) {
           }
         }
         const boltX = chamberX - 16 * sc + obOffset;
-        const searEngaged = !kin.active || kin.prog > 0.78;
+        const searEngaged = !kin.active || kin.isRechamber || kin.prog > 0.78;
         const searY = cy + 14 * sc - (searEngaged ? 4 * sc : 0);
-        const obBurn = kin.active && kin.prog >= 0.13 && kin.prog < 0.30 ? Math.sin(((kin.prog - 0.13) / 0.17) * Math.PI) : 0;
+        const obBurn = !kin.isRechamber && kin.active && kin.prog >= 0.13 && kin.prog < 0.30 ? Math.sin(((kin.prog - 0.13) / 0.17) * Math.PI) : 0;
 
         // Top hinged feed cover + lower stamped receiver
         drawWall(ctx, cx - 104 * sc, cy - 32 * sc, 114 * sc, 6.5 * sc, p, schlieren);
@@ -8576,7 +9181,7 @@ export function initBallisticsLab(exposeForTest) {
       } else if (act === 'pkm_two_stage_feed') {
         // PKM: Open-bolt rimmed 7.62x54mmR belt gun with raised bore, two-stage extractor puller claw yanking rimmed round back & down before ramming, under-barrel gas piston + rotating bolt
         let obOffset = -24 * sc;
-        if (kin.active) {
+        if (kin.active && !kin.isRechamber) {
           if (kin.prog < 0.14) {
             obOffset = -24 * sc * (1 - kin.prog / 0.14);
           } else if (kin.prog < 0.52) {
@@ -8586,7 +9191,7 @@ export function initBallisticsLab(exposeForTest) {
           }
         }
         const boltX = chamberX - 16 * sc + obOffset;
-        const obBurn = kin.active && kin.prog >= 0.13 && kin.prog < 0.30 ? Math.sin(((kin.prog - 0.13) / 0.17) * Math.PI) : 0;
+        const obBurn = !kin.isRechamber && kin.active && kin.prog >= 0.13 && kin.prog < 0.30 ? Math.sin(((kin.prog - 0.13) / 0.17) * Math.PI) : 0;
         const pkmRearX = chamberX - 44 * sc;
         const pkmWaitX = chamberX - 4 * sc - 35 * sc * 0.55;
         const exPull = kin.active && kin.prog >= 0.28 && kin.prog < 0.54 ? Math.min(1, ((kin.prog - 0.28) / 0.26) * 1.12) : 0;
@@ -8711,14 +9316,28 @@ export function initBallisticsLab(exposeForTest) {
         ctx.strokeStyle = steel;
         ctx.strokeRect(cylLeft, cy - 22 * sc, cylRight - cylLeft, 44 * sc);
 
-        const isFired = kin.active && kin.prog >= 0.04 && kin.prog < 0.72;
         const boreSlotY = cy - 4 * sc;
         const lowerSlotY = cy + 12 * sc;
-        this._drawCartridge(ctx, cylLeft + 3 * sc, boreSlotY, 34 * sc, 4.8 * sc, 'pistol', p, isFired ? 'spent' : 'live');
-        this._drawCartridge(ctx, cylLeft + 3 * sc, lowerSlotY - idxAnim * 16 * sc, 34 * sc, 4.8 * sc, 'pistol', p, 'live');
-        if (kin.active && kin.prog >= 0.04 && kin.prog < 0.28) {
-          const fly = ((kin.prog - 0.04) / 0.24) * 100 * sc;
-          this._drawCartridge(ctx, cylRight + gapW + fly, boreSlotY, 34 * sc, 4.8 * sc, 'pistol', p, 'bullet');
+        if (kin.isRechamber && kin.active) {
+          const prevVis = kin.prevAmmo || this._activeAmmoVis;
+          const nextVis = kin.nextAmmo || this._activeAmmoVis;
+          if (kin.prog < 0.44) {
+            const retX = (kin.prog / 0.44) * 32 * sc;
+            this._drawCartridge(ctx, cylLeft + 3 * sc - retX, boreSlotY, 34 * sc, 4.8 * sc, 'pistol', p, 'live', prevVis);
+            this._drawCartridge(ctx, cylLeft + 3 * sc - retX, lowerSlotY, 34 * sc, 4.8 * sc, 'pistol', p, 'live', prevVis);
+          } else {
+            const insX = (1 - Math.min(1, (kin.prog - 0.44) / 0.48)) * 32 * sc;
+            this._drawCartridge(ctx, cylLeft + 3 * sc - insX, boreSlotY, 34 * sc, 4.8 * sc, 'pistol', p, 'live', nextVis);
+            this._drawCartridge(ctx, cylLeft + 3 * sc - insX, lowerSlotY, 34 * sc, 4.8 * sc, 'pistol', p, 'live', nextVis);
+          }
+        } else {
+          const isFired = kin.active && kin.prog >= 0.04 && kin.prog < 0.72;
+          this._drawCartridge(ctx, cylLeft + 3 * sc, boreSlotY, 34 * sc, 4.8 * sc, 'pistol', p, isFired ? 'spent' : 'live');
+          this._drawCartridge(ctx, cylLeft + 3 * sc, lowerSlotY - idxAnim * 16 * sc, 34 * sc, 4.8 * sc, 'pistol', p, 'live');
+          if (kin.active && kin.prog >= 0.04 && kin.prog < 0.28) {
+            const fly = ((kin.prog - 0.04) / 0.24) * 100 * sc;
+            this._drawCartridge(ctx, cylRight + gapW + fly, boreSlotY, 34 * sc, 4.8 * sc, 'pistol', p, 'bullet');
+          }
         }
 
         // DA Spurred hammer & cylinder index pawl arm
@@ -8735,11 +9354,13 @@ export function initBallisticsLab(exposeForTest) {
         this._drawCallout(ctx, cylLeft - 14 * sc, cy + 14 * sc, boxL + 10, oy + ah - 12, 'DA Hammer & Ratchet Pawl', textMuted, 'left', boxL, boxR);
       } else if (act === 'revolver_gas_seal') {
         // Nagant M1895: 7-chamber cammed cylinder sliding FORWARD over tapered barrel forcing cone to seal blast gas completely
-        const cylFwd = !kin.active || kin.prog < 0.45
-          ? 6.5 * sc
-          : kin.prog < 0.80
-            ? 0
-            : ((kin.prog - 0.80) / 0.20) * 6.5 * sc;
+        const cylFwd = kin.isRechamber && kin.active
+          ? (kin.prog < 0.85 ? 0 : ((kin.prog - 0.85) / 0.15) * 6.5 * sc)
+          : (!kin.active || kin.prog < 0.45
+              ? 6.5 * sc
+              : kin.prog < 0.80
+                ? 0
+                : ((kin.prog - 0.80) / 0.20) * 6.5 * sc);
         const cylRight = chamberX - 2 * sc + cylFwd;
         const cylLeft = cylRight - 36 * sc;
 
@@ -8757,12 +9378,26 @@ export function initBallisticsLab(exposeForTest) {
         if (kin.burn > 0.04) {
           this._drawGasGlow(ctx, chamberX + 10 * sc, cy - 4 * sc, 26 * sc, 9 * sc, kin.burn, true);
         }
-        const isFired = kin.active && kin.prog >= 0.04 && kin.prog < 0.72;
-        this._drawCartridge(ctx, cylLeft + 3 * sc, cy - 4 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, isFired ? 'spent' : 'live');
-        this._drawCartridge(ctx, cylLeft + 3 * sc, cy + 12 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, 'live');
-        if (kin.active && kin.prog >= 0.04 && kin.prog < 0.28) {
-          const fly = ((kin.prog - 0.04) / 0.24) * 98 * sc;
-          this._drawCartridge(ctx, chamberX + 4 * sc + fly, cy - 4 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, 'bullet');
+        if (kin.isRechamber && kin.active) {
+          const prevVis = kin.prevAmmo || this._activeAmmoVis;
+          const nextVis = kin.nextAmmo || this._activeAmmoVis;
+          if (kin.prog < 0.44) {
+            const retX = (kin.prog / 0.44) * 30 * sc;
+            this._drawCartridge(ctx, cylLeft + 3 * sc - retX, cy - 4 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, 'live', prevVis);
+            this._drawCartridge(ctx, cylLeft + 3 * sc - retX, cy + 12 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, 'live', prevVis);
+          } else {
+            const insX = (1 - Math.min(1, (kin.prog - 0.44) / 0.46)) * 30 * sc;
+            this._drawCartridge(ctx, cylLeft + 3 * sc - insX, cy - 4 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, 'live', nextVis);
+            this._drawCartridge(ctx, cylLeft + 3 * sc - insX, cy + 12 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, 'live', nextVis);
+          }
+        } else {
+          const isFired = kin.active && kin.prog >= 0.04 && kin.prog < 0.72;
+          this._drawCartridge(ctx, cylLeft + 3 * sc, cy - 4 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, isFired ? 'spent' : 'live');
+          this._drawCartridge(ctx, cylLeft + 3 * sc, cy + 12 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, 'live');
+          if (kin.active && kin.prog >= 0.04 && kin.prog < 0.28) {
+            const fly = ((kin.prog - 0.04) / 0.24) * 98 * sc;
+            this._drawCartridge(ctx, chamberX + 4 * sc + fly, cy - 4 * sc, 36.5 * sc, 4.4 * sc, 'nagant', p, 'bullet');
+          }
         }
 
         // Rear cam wedge pushing cylinder forward when hammer falls
@@ -8776,15 +9411,15 @@ export function initBallisticsLab(exposeForTest) {
         // M1A1 Thompson & MP 40: Open bolt held on sear -> slams forward (0..0.14) -> fixed firing pin -> straight blowback recoil + telescoping recoil guide on MP40
         const isMp40 = weapon.id === 'mp40';
         let obOffset = -28 * sc;
-        if (kin.active) {
+        if (kin.active && !kin.isRechamber) {
           if (kin.prog < 0.14) obOffset = -28 * sc * (1 - kin.prog / 0.14);
           else if (kin.prog < 0.52) obOffset = -34 * sc * ((kin.prog - 0.14) / 0.38);
           else obOffset = -34 * sc + 6 * sc * ((kin.prog - 0.52) / 0.48);
         }
         const boltX = chamberX - 4 * sc + obOffset;
-        const searEngaged = !kin.active || kin.prog > 0.78;
+        const searEngaged = !kin.active || kin.isRechamber || kin.prog > 0.78;
         const searY = cy + 16 * sc - (searEngaged ? 4.5 * sc : 0);
-        const obBurn = kin.active && kin.prog >= 0.13 && kin.prog < 0.30 ? Math.sin(((kin.prog - 0.13) / 0.17) * Math.PI) : 0;
+        const obBurn = !kin.isRechamber && kin.active && kin.prog >= 0.13 && kin.prog < 0.30 ? Math.sin(((kin.prog - 0.13) / 0.17) * Math.PI) : 0;
 
         drawWall(ctx, cx - 104 * sc, cy - 30 * sc, 132 * sc, 7.5 * sc, p, schlieren);
         drawWall(ctx, cx - 104 * sc, cy + 18 * sc, 54 * sc, 7.5 * sc, p, schlieren);
@@ -8817,13 +9452,13 @@ export function initBallisticsLab(exposeForTest) {
       } else if (act === 'telescoping_open_bolt') {
         // IMI Uzi: L-shaped wrap-around overhanging open bolt extending FORWARD around the breech + grip-housed stick mag
         let obOffset = -26 * sc;
-        if (kin.active) {
+        if (kin.active && !kin.isRechamber) {
           if (kin.prog < 0.14) obOffset = -26 * sc * (1 - kin.prog / 0.14);
           else if (kin.prog < 0.52) obOffset = -32 * sc * ((kin.prog - 0.14) / 0.38);
           else obOffset = -32 * sc + 6 * sc * ((kin.prog - 0.52) / 0.48);
         }
         const boltX = chamberX - 4 * sc + obOffset;
-        const obBurn = kin.active && kin.prog >= 0.13 && kin.prog < 0.30 ? Math.sin(((kin.prog - 0.13) / 0.17) * Math.PI) : 0;
+        const obBurn = !kin.isRechamber && kin.active && kin.prog >= 0.13 && kin.prog < 0.30 ? Math.sin(((kin.prog - 0.13) / 0.17) * Math.PI) : 0;
 
         drawWall(ctx, cx - 104 * sc, cy - 32 * sc, 136 * sc, 7 * sc, p, schlieren);
         drawWall(ctx, cx - 104 * sc, cy + 20 * sc, 56 * sc, 7 * sc, p, schlieren);
@@ -9455,6 +10090,7 @@ export function initBallisticsLab(exposeForTest) {
     canOxygen: 1.0,
     ammoMode: 'super',
     preferredAmmoMode: 'super',
+    ammoTypeId: null,
     shotgunPayload: 'buckshot',
     rangeMeters: 50,
     isHoldFiring: false,
@@ -9502,6 +10138,7 @@ export function initBallisticsLab(exposeForTest) {
   const wipeMediumGroup = document.getElementById('wipe-medium-group');
   const wipePct = document.getElementById('wipe-pct');
   const wipeBar = document.getElementById('wipe-bar');
+  const wipeWearRate = document.getElementById('wipe-wear-rate');
   const btnReplaceWipes = document.getElementById('btn-replace-wipes');
   const wetMeterWrap = document.getElementById('wet-meter-wrap');
   const wetPct = document.getElementById('wet-pct');
@@ -9512,8 +10149,10 @@ export function initBallisticsLab(exposeForTest) {
   const ammoModeGroup = document.getElementById('ammo-mode-group');
   const ammoCompatNote = document.getElementById('ammo-compat-note');
   const rangeScaleGroup = document.getElementById('range-scale-group');
-  const shotgunPayloadWrap = document.getElementById('shotgun-payload-wrap');
-  const payloadGroup = document.getElementById('payload-group');
+  const ammoTypeWrap = document.getElementById('ammo-type-wrap');
+  const ammoTypeLabel = document.getElementById('ammo-type-label');
+  const ammoProfileBadge = document.getElementById('ammo-profile-badge');
+  const ammoTypeGroup = document.getElementById('ammo-type-group');
   const telemVel = document.getElementById('telem-vel');
   const telemMach = document.getElementById('telem-mach');
   const telemEnergy = document.getElementById('telem-energy');
@@ -9575,6 +10214,7 @@ export function initBallisticsLab(exposeForTest) {
       wipeWetMode: state.wipeWetMode,
       wetFluid: state.wetFluid,
       ammoMode: state.ammoMode,
+      ammoTypeId: state.ammoTypeId,
       shotgunPayload: state.shotgunPayload,
       rangeMeters: state.rangeMeters,
       simClockSec: state.simClockSec,
@@ -9642,12 +10282,66 @@ export function initBallisticsLab(exposeForTest) {
     }
   }
 
+  function renderAmmoTypeButtons(weapon) {
+    if (!ammoTypeGroup) return;
+    while (ammoTypeGroup.firstChild) {
+      ammoTypeGroup.removeChild(ammoTypeGroup.firstChild);
+    }
+    const list = weapon && Array.isArray(weapon.ammoTypes) ? weapon.ammoTypes : [];
+    ammoTypeGroup.classList.remove('grid-cols-2', 'grid-cols-3');
+    if (list.length === 0) return;
+
+    const cols = list.length === 3 ? 3 : 2;
+    ammoTypeGroup.classList.add(cols === 3 ? 'grid-cols-3' : 'grid-cols-2');
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('data-ammotype', item.id);
+      btn.title = item.name;
+      btn.textContent = item.shortLabel || item.name;
+      btn.classList.add('px-2', 'py-1.5', 'sm:py-1', 'text-center', 'cursor-pointer', 'transition', 'truncate');
+      if (i % cols !== 0) btn.classList.add('border-l', 'border-[var(--border)]');
+      if (i >= cols) btn.classList.add('border-t', 'border-[var(--border)]');
+      ammoTypeGroup.appendChild(btn);
+    }
+  }
+
+  function triggerRechamber(weapon, prevBall, nextBall) {
+    if (!weapon) return;
+    stopAllFiring();
+    syncSimClock();
+    const ts = Math.max(0.002, Number(state.timeScale) || 1);
+    const durSim = 0.42 * ts;
+    state.cycleEvents.push({
+      startSimSec: state.simClockSec,
+      durSim: durSim,
+      endSimSec: state.simClockSec + durSim,
+      burstStep: 0,
+      burstTotal: 0,
+      isHyperburst: false,
+      isRechamber: true,
+      rechamberLabel: nextBall && nextBall.ammoType ? (nextBall.ammoType.shortLabel || nextBall.ammoType.name) : '',
+      prevAmmo: prevBall ? prevBall.visual : null,
+      nextAmmo: nextBall ? nextBall.visual : null,
+      activeRpm: 0
+    });
+    while (state.cycleEvents.length > 24 || (state.cycleEvents.length > 1 && state.cycleEvents[0].endSimSec < state.simClockSec - 0.5)) {
+      state.cycleEvents.shift();
+    }
+    visualizer.triggerRechamberEffect(weapon, prevBall, getSimStateSnapshot());
+    audio.playRechamberSound(weapon);
+  }
+
   function syncAllUi() {
     const weapon = WEAPONS[state.weaponId];
+    const activeAmmo = resolveAmmoType(weapon, state.ammoTypeId);
+    state.ammoTypeId = activeAmmo ? activeAmmo.id : null;
+    if (weapon.isShotgun && activeAmmo) state.shotgunPayload = activeAmmo.id;
     state.suppressorMode = resolveSuppressorMode(weapon, state.suppressorMode);
-    state.ammoMode = resolveAmmoMode(weapon, state.ammoMode);
+    state.ammoMode = resolveAmmoMode(weapon, state.ammoMode, activeAmmo);
     const supp = computeSuppressionMetrics(weapon, state.suppressorMode, state.wipeIntegrity, state.wipeWetMode, state.wetFluid);
-    const ball = computeBallistics(weapon, state.ammoMode, state.shotgunPayload, state.rangeMeters);
+    const ball = computeBallistics(weapon, state.ammoMode, state.ammoTypeId || state.shotgunPayload, state.rangeMeters);
 
     // Fire dot + Burst label + Auto + TimeScale buttons
     if (isFiringActive()) fireDot.classList.add('animate-pulse');
@@ -9732,25 +10426,39 @@ export function initBallisticsLab(exposeForTest) {
       if (wetBar) wetBar.value = wetP;
       if (btnRewet) btnRewet.disabled = !isWetActive;
     }
+    if (wipeWearRate) {
+      if (wipesActive) {
+        const wearPerShot = computeWipeWearPerShot(weapon, ball, supp);
+        const estRounds = Math.max(1, Math.round(100 / wearPerShot));
+        wipeWearRate.textContent = 'Wear: -' + wearPerShot.toFixed(1) + '%/rd (' + ball.bulletProfileLabel + ' · ~' + estRounds + ' rds)' + (isWetActive ? ' · wet -18%' : '');
+        wipeWearRate.classList.remove('hidden');
+      } else {
+        wipeWearRate.textContent = '';
+        wipeWearRate.classList.add('hidden');
+      }
+    }
 
     // Ballistics & Ammunition
-    caliberBadge.textContent = weapon.caliber;
-    const subsonicLocked = isInherentlySubsonic(weapon);
+    caliberBadge.textContent = ball.caliberLabel;
+    const subsonicLocked = isInherentlySubsonic(weapon, activeAmmo);
     styleSegmentGroup(ammoModeGroup, 'data-ammo', state.ammoMode, function (mode) {
       return subsonicLocked && mode === 'super';
     });
     if (ammoCompatNote) {
       if (subsonicLocked) {
-        ammoCompatNote.textContent = weapon.subsonicReason || (weapon.caliber + ' is inherently subsonic (< 343 m/s).');
+        ammoCompatNote.textContent = (activeAmmo && activeAmmo.subsonicReason) || weapon.subsonicReason || (ball.caliberLabel + ' is inherently subsonic (< 343 m/s).');
         ammoCompatNote.classList.remove('hidden');
       } else {
         ammoCompatNote.classList.add('hidden');
       }
     }
     styleSegmentGroup(rangeScaleGroup, 'data-range', state.rangeMeters);
-    shotgunPayloadWrap.classList.toggle('hidden', !weapon.isShotgun);
-    if (weapon.isShotgun) {
-      styleSegmentGroup(payloadGroup, 'data-payload', state.shotgunPayload);
+    const hasAmmoTypes = Boolean(weapon.ammoTypes && weapon.ammoTypes.length > 0);
+    if (ammoTypeWrap) ammoTypeWrap.classList.toggle('hidden', !hasAmmoTypes);
+    if (hasAmmoTypes && activeAmmo) {
+      if (ammoTypeLabel) ammoTypeLabel.textContent = weapon.isShotgun ? '12-Gauge Load' : 'Ammunition Load';
+      if (ammoProfileBadge) ammoProfileBadge.textContent = ball.bulletProfileLabel;
+      if (ammoTypeGroup) styleSegmentGroup(ammoTypeGroup, 'data-ammotype', activeAmmo.id);
     }
 
     telemVel.textContent = ball.velMs + ' m/s';
@@ -9834,10 +10542,14 @@ export function initBallisticsLab(exposeForTest) {
     state.canOxygen = 1.0;
     visualizer.resetRecoil();
     const w = WEAPONS[id];
+    const defaultAmmo = resolveAmmoType(w, null);
+    state.ammoTypeId = defaultAmmo ? defaultAmmo.id : null;
+    if (w.isShotgun && defaultAmmo) state.shotgunPayload = defaultAmmo.id;
+    renderAmmoTypeButtons(w);
     if (w.integralSuppressor) {
       state.suppressorMode = 'baffles_wipes';
     }
-    state.ammoMode = resolveAmmoMode(w, state.preferredAmmoMode);
+    state.ammoMode = resolveAmmoMode(w, state.preferredAmmoMode, defaultAmmo);
     weaponSelect.value = id;
     setRpm(w.defaultRpm);
     syncAllUi();
@@ -9900,12 +10612,15 @@ export function initBallisticsLab(exposeForTest) {
       const leadReal = Math.max(0, shotTime - now);
       const shotSimSec = state.simClockSec + leadReal * state.timeScale;
       const suppMode = resolveSuppressorMode(weapon, state.suppressorMode);
-      const shotAmmoMode = resolveAmmoMode(weapon, state.ammoMode);
-      const ball = computeBallistics(weapon, shotAmmoMode, state.shotgunPayload);
+      const shotAmmoType = resolveAmmoType(weapon, state.ammoTypeId);
+      const shotAmmoTypeId = shotAmmoType ? shotAmmoType.id : state.shotgunPayload;
+      const shotAmmoMode = resolveAmmoMode(weapon, state.ammoMode, shotAmmoType);
+      const ball = computeBallistics(weapon, shotAmmoMode, shotAmmoTypeId, state.rangeMeters);
       const shotIntegrity = state.wipeIntegrity;
       const shotWetMode = state.wipeWetMode;
       const shotWetFluid = state.wetFluid;
       const shotOxygen = state.canOxygen;
+      const suppForShot = computeSuppressionMetrics(weapon, suppMode, shotIntegrity, shotWetMode, shotWetFluid);
 
       audio.updateRateFilter(shotAcousticRpm, shotTime);
       audio.triggerShot(shotTime, {
@@ -9916,6 +10631,7 @@ export function initBallisticsLab(exposeForTest) {
         wetFluid: shotWetFluid,
         canOxygen: shotOxygen,
         ammoMode: shotAmmoMode,
+        ammoTypeId: shotAmmoTypeId,
         effectiveRpm: shotEffRpm,
         acousticRpm: shotAcousticRpm,
         timeScale: state.timeScale,
@@ -9934,7 +10650,8 @@ export function initBallisticsLab(exposeForTest) {
         wetFluid: shotWetFluid,
         canOxygen: shotOxygen,
         ammoMode: shotAmmoMode,
-        shotgunPayload: state.shotgunPayload,
+        ammoTypeId: shotAmmoTypeId,
+        shotgunPayload: shotAmmoTypeId,
         rangeMeters: state.rangeMeters,
         rpm: shotAudioRpm,
         effectiveRpm: shotEffRpm,
@@ -9947,7 +10664,7 @@ export function initBallisticsLab(exposeForTest) {
       if (suppMode !== 'none') {
         state.canOxygen = Math.max(0, state.canOxygen * 0.28);
         if (suppMode === 'baffles_wipes') {
-          state.wipeIntegrity = erodeWipeIntegrity(state.wipeIntegrity, ball.isSupersonic);
+          state.wipeIntegrity = erodeWipeIntegrity(state.wipeIntegrity, ball.isSupersonic, weapon, ball, suppForShot);
           if (state.wipeWetMode === 'wet') {
             state.wetFluid = depleteWetFluid(state.wetFluid, ball.isSupersonic);
           }
@@ -10188,9 +10905,10 @@ export function initBallisticsLab(exposeForTest) {
     const mode = btn.getAttribute('data-ammo');
     if (AMMO_MODES.indexOf(mode) < 0) return;
     const weapon = WEAPONS[state.weaponId];
-    const resolved = resolveAmmoMode(weapon, mode);
+    const activeAmmo = resolveAmmoType(weapon, state.ammoTypeId);
+    const resolved = resolveAmmoMode(weapon, mode, activeAmmo);
     state.ammoMode = resolved;
-    if (!isInherentlySubsonic(weapon)) {
+    if (!isInherentlySubsonic(weapon, activeAmmo)) {
       state.preferredAmmoMode = resolved;
     }
     syncAllUi();
@@ -10205,14 +10923,27 @@ export function initBallisticsLab(exposeForTest) {
     syncAllUi();
   });
 
-  payloadGroup.addEventListener('click', function (e) {
-    const btn = e.target.closest('button[data-payload]');
-    if (!btn) return;
-    const pl = btn.getAttribute('data-payload');
-    if (SHOTGUN_PAYLOADS.indexOf(pl) < 0) return;
-    state.shotgunPayload = pl;
-    syncAllUi();
-  });
+  if (ammoTypeGroup) {
+    ammoTypeGroup.addEventListener('click', function (e) {
+      const btn = e.target.closest('button[data-ammotype]');
+      if (!btn || btn.disabled) return;
+      const nextId = btn.getAttribute('data-ammotype');
+      const weapon = WEAPONS[state.weaponId];
+      const nextAmmo = resolveAmmoType(weapon, nextId);
+      if (!nextAmmo || nextAmmo.id === state.ammoTypeId) return;
+
+      const prevAmmo = resolveAmmoType(weapon, state.ammoTypeId);
+      const prevBall = computeBallistics(weapon, state.ammoMode, prevAmmo ? prevAmmo.id : null, state.rangeMeters);
+
+      state.ammoTypeId = nextAmmo.id;
+      if (weapon.isShotgun) state.shotgunPayload = nextAmmo.id;
+      state.ammoMode = resolveAmmoMode(weapon, state.preferredAmmoMode, nextAmmo);
+      const nextBall = computeBallistics(weapon, state.ammoMode, nextAmmo.id, state.rangeMeters);
+
+      triggerRechamber(weapon, prevBall, nextBall);
+      syncAllUi();
+    });
+  }
 
   btnMute.addEventListener('click', function () {
     const nextMute = !audio.muted;
@@ -10325,7 +11056,8 @@ export function initBallisticsLab(exposeForTest) {
     exposeForTest({
       WEAPONS, WEAPON_GROUPS, TIME_SCALES, RANGE_SCALES, SUPPRESSOR_MODES,
       LIMITER_CEILING, DRIVE_HEADROOM, LIMITER_CURVE_SIZE,
-      getThemePalette, buildSoftLimiterCurve, resolveSuppressorMode, isInherentlySubsonic, resolveAmmoMode,
+      getThemePalette, buildSoftLimiterCurve, resolveSuppressorMode, isInherentlySubsonic, resolveAmmoType, resolveAmmoMode,
+      BULLET_PROFILE_WEAR, computeWipeWearPerShot, erodeWipeIntegrity,
       computeSuppressionMetrics, computeBallistics, computeRateScaling, computeAcousticRpm, computeShotAudioParams,
       computeCycleReadiness, computeBurstStepRpm, resolveActiveCycle, computeFloatingCarriageFrac,
       ActionXrayRenderer, BallisticsVisualizer, BallisticsAudioEngine,

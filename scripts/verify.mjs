@@ -73,7 +73,7 @@ assert(headersTxt.includes('Permissions-Policy:'), 'Missing Permissions-Policy')
 
 // Compiled CSS includes dynamic utility classes, custom theme variables & mobile rules
 const compiledCss = cssBundles.map((f) => fs.readFileSync(path.join(assetsDir, f), 'utf8')).join('\n');
-for (const needle of ['animate-pulse', 'opacity-40', 'cursor-not-allowed', '--primary', '--card', 'meter-bar', 'xray-stacked', '390px', 'touch-pan-y', 'grid-cols-3', 'col-span-3']) {
+for (const needle of ['animate-pulse', 'opacity-40', 'cursor-not-allowed', '--primary', '--card', 'meter-bar', 'xray-stacked', '390px', 'touch-pan-y', 'grid-cols-2', 'grid-cols-3', 'col-span-3', 'border-t', 'truncate']) {
   assert(compiledCss.includes(needle), `Compiled CSS missing "${needle}"`);
 }
 assert(stylesSrc.includes('.xray-stacked') && stylesSrc.includes('390px'), 'src/styles.css missing mobile stacked rule');
@@ -168,6 +168,15 @@ class ElementMock {
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
   appendChild(el) { this.children.push(el); el.parentNode = this; return el; }
+  get firstChild() { return this.children[0] || null; }
+  removeChild(el) {
+    const idx = this.children.indexOf(el);
+    if (idx >= 0) {
+      this.children.splice(idx, 1);
+      el.parentNode = null;
+    }
+    return el;
+  }
   addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
   dispatchEvent(ev) { ev.target = ev.target || this; ev.preventDefault = ev.preventDefault || (() => {}); for (const fn of (this.listeners[ev.type] || [])) fn(ev); }
   click() { this.dispatchEvent({ type: 'click', button: 0 }); }
@@ -203,6 +212,7 @@ const elementsById = {
   'wipe-medium-group': new ElementMock('wipe-medium-group', 'div'),
   'wipe-pct': new ElementMock('wipe-pct', 'span'),
   'wipe-bar': new ElementMock('wipe-bar', 'progress', { value: 100 }),
+  'wipe-wear-rate': new ElementMock('wipe-wear-rate', 'p'),
   'btn-replace-wipes': new ElementMock('btn-replace-wipes', 'button'),
   'wet-meter-wrap': new ElementMock('wet-meter-wrap', 'div'),
   'wet-pct': new ElementMock('wet-pct', 'span'),
@@ -212,8 +222,10 @@ const elementsById = {
   'ammo-mode-group': new ElementMock('ammo-mode-group', 'div'),
   'ammo-compat-note': new ElementMock('ammo-compat-note', 'p'),
   'range-scale-group': new ElementMock('range-scale-group', 'div'),
-  'shotgun-payload-wrap': new ElementMock('shotgun-payload-wrap', 'div'),
-  'payload-group': new ElementMock('payload-group', 'div'),
+  'ammo-type-wrap': new ElementMock('ammo-type-wrap', 'div'),
+  'ammo-type-label': new ElementMock('ammo-type-label', 'span'),
+  'ammo-profile-badge': new ElementMock('ammo-profile-badge', 'span'),
+  'ammo-type-group': new ElementMock('ammo-type-group', 'div'),
   'telem-vel': new ElementMock('telem-vel', 'span'),
   'telem-mach': new ElementMock('telem-mach', 'span'),
   'telem-energy': new ElementMock('telem-energy', 'span'),
@@ -232,7 +244,6 @@ for (const m of ['none', 'baffles', 'baffles_wipes']) elementsById['supp-mode-gr
 for (const w of ['dry', 'wet']) elementsById['wipe-medium-group'].appendChild(new ElementMock('', 'button', { 'data-wet': w }));
 for (const a of ['super', 'sub']) elementsById['ammo-mode-group'].appendChild(new ElementMock('', 'button', { 'data-ammo': a }));
 for (const r of [5, 50, 300]) elementsById['range-scale-group'].appendChild(new ElementMock('', 'button', { 'data-range': r }));
-for (const p of ['buckshot', 'slug']) elementsById['payload-group'].appendChild(new ElementMock('', 'button', { 'data-payload': p }));
 
 let simRealSec = 10.0;
 let nextTimerId = 1;
@@ -691,6 +702,145 @@ LAB.selectWeapon('ppk');
 assert.strictEqual(LAB.state.ammoMode, 'sub');
 LAB.selectWeapon('m4a1');
 assert.strictEqual(LAB.state.ammoMode, 'sub');
+LAB.state.preferredAmmoMode = 'super';
+LAB.selectWeapon('m4a1');
+
+// ============================================================
+// 6. Bullet-Dependent Wipe Wear, Multi-Ammo Selector & Visual Rechambering
+// ============================================================
+assert(distHtml.includes('id="ammo-type-wrap"') && distHtml.includes('id="wipe-wear-rate"'), 'dist/index.html missing ammo selector or wear readout');
+
+// Wipe wear physics across bullet shapes & calibers
+for (const wid of ['m4a1', 'ak47', 'g19', 'm1911', 'welrod']) {
+  const w = LAB.WEAPONS[wid];
+  const suppDry = LAB.computeSuppressionMetrics(w, 'baffles_wipes', 100, 'dry', 100);
+  const suppWet = LAB.computeSuppressionMetrics(w, 'baffles_wipes', 100, 'wet', 100);
+  const wears = {};
+  for (const at of w.ammoTypes) {
+    const ball = LAB.computeBallistics(w, 'sub', at.id, 50);
+    wears[at.profile] = LAB.computeWipeWearPerShot(w, ball, suppDry);
+    const wearWet = LAB.computeWipeWearPerShot(w, ball, suppWet);
+    assert(wearWet < wears[at.profile] || wears[at.profile] === 0.8, `Expected wet wipes to reduce wear on ${wid}/${at.id}`);
+  }
+  const lowProfile = wears.fmj_rn || wears.fn || wears.spitzer;
+  assert(wears.jhp > lowProfile * 1.5, `Expected JHP (${wears.jhp}) to wear much faster than ${lowProfile} on ${wid}`);
+}
+
+const w22 = LAB.computeWipeWearPerShot(
+  LAB.WEAPONS.ruger_mk4,
+  LAB.computeBallistics(LAB.WEAPONS.ruger_mk4, 'sub', '22_lrn', 50),
+  LAB.computeSuppressionMetrics(LAB.WEAPONS.ruger_mk4, 'baffles_wipes', 100, 'dry', 100)
+);
+const w45 = LAB.computeWipeWearPerShot(
+  LAB.WEAPONS.m1911,
+  LAB.computeBallistics(LAB.WEAPONS.m1911, 'sub', '45_fmj', 50),
+  LAB.computeSuppressionMetrics(LAB.WEAPONS.m1911, 'baffles_wipes', 100, 'dry', 100)
+);
+assert(w22 < w45, `Expected .22 LR Lead RN (${w22}) to wear wipes less than .45 ACP FMJ (${w45})`);
+
+// Live firing with Welrod .32 JHP erodes wipes > 2.5x faster than .32 FMJ RN
+resetWeapon('welrod');
+LAB.state.suppressorMode = 'baffles_wipes';
+LAB.state.wipeWetMode = 'dry';
+LAB.state.wipeIntegrity = 100;
+LAB.syncAllUi();
+assert(!elementsById['wipe-wear-rate'].classList.contains('hidden'));
+elementsById['btn-single'].click();
+advanceReal(0.05, 0.005);
+const fmjDrop = 100 - LAB.state.wipeIntegrity;
+
+shotLog.length = 0;
+LAB.state.wipeIntegrity = 100;
+const welrodJhpBtn = elementsById['ammo-type-group'].querySelectorAll('button').find((b) => b.getAttribute('data-ammotype') === '32_jhp');
+assert(welrodJhpBtn, 'Expected 32_jhp button on Welrod');
+elementsById['ammo-type-group'].dispatchEvent({ type: 'click', target: welrodJhpBtn });
+assert.strictEqual(shotLog.length, 0, 'Rechambering on ammo switch must not fire a shot');
+advanceReal(2.1, 0.005); // finish Welrod bolt cycle & rechamber before firing again
+elementsById['btn-single'].click();
+advanceReal(0.05, 0.005);
+const jhpDrop = 100 - LAB.state.wipeIntegrity;
+assert(jhpDrop > fmjDrop * 2.5, `Expected JHP wipe drop (${jhpDrop}%) > 2.5x FMJ drop (${fmjDrop}%)`);
+
+// Selector visibility across single-load vs multi-ammo weapons + subsonic-only ammo locking
+for (const wid of allIds) {
+  LAB.selectWeapon(wid);
+  const hasTypes = Boolean(LAB.WEAPONS[wid].ammoTypes && LAB.WEAPONS[wid].ammoTypes.length > 0);
+  assert.strictEqual(elementsById['ammo-type-wrap'].classList.contains('hidden'), !hasTypes, `Ammo selector visibility mismatch on ${wid}`);
+}
+
+for (const [wid, subId, backId] of [['sw_m29', '44spl_lrn', '44mag_jsp'], ['ak47', '762_us', '762_m43'], ['p90', '57_sb193', '57_ss190']]) {
+  resetWeapon(wid);
+  LAB.state.preferredAmmoMode = 'super';
+  LAB.selectWeapon(wid);
+  assert.strictEqual(superBtn.disabled, false, `Default load on ${wid} should allow Supersonic`);
+  const subLoadBtn = elementsById['ammo-type-group'].querySelectorAll('button').find((b) => b.getAttribute('data-ammotype') === subId);
+  assert(subLoadBtn, `Missing ${subId} button on ${wid}`);
+  elementsById['ammo-type-group'].dispatchEvent({ type: 'click', target: subLoadBtn });
+  assert.strictEqual(LAB.state.ammoMode, 'sub', `${subId} on ${wid} must force Subsonic`);
+  assert.strictEqual(superBtn.disabled, true, `${subId} on ${wid} must disable Supersonic`);
+  assert.strictEqual(elementsById['ammo-compat-note'].classList.contains('hidden'), false);
+  const backLoadBtn = elementsById['ammo-type-group'].querySelectorAll('button').find((b) => b.getAttribute('data-ammotype') === backId);
+  elementsById['ammo-type-group'].dispatchEvent({ type: 'click', target: backLoadBtn });
+  assert.strictEqual(superBtn.disabled, false, `Switching back to ${backId} on ${wid} should re-enable Supersonic`);
+  assert.strictEqual(LAB.state.ammoMode, 'super');
+}
+
+// Visual rechambering cycle across diverse actions + live eject + projectile rendering
+for (const [wid, nextAmmoId, expectEject] of [
+  ['m4a1', '556_m855a1', true],
+  ['benelli_m4', 'flechette', true],
+  ['sw_m29', '44mag_jhp', false],
+  ['nagant_m1895', '762r_wc', false],
+  ['flintlock', '69_buckball', false],
+  ['thompson_m1a1', '45_jhp', true],
+  ['g19', '9mm_ap', true]
+]) {
+  resetWeapon(wid);
+  LAB.visualizer.casings.length = 0;
+  const targetBtn = elementsById['ammo-type-group'].querySelectorAll('button').find((b) => b.getAttribute('data-ammotype') === nextAmmoId);
+  assert(targetBtn, `Missing ${nextAmmoId} button on ${wid}`);
+  elementsById['ammo-type-group'].dispatchEvent({ type: 'click', target: targetBtn });
+  assert.strictEqual(shotLog.length, 0, `Rechamber on ${wid} must not trigger shot audio`);
+  assert.strictEqual(LAB.state.ammoTypeId, nextAmmoId);
+  const lastEv = LAB.state.cycleEvents[LAB.state.cycleEvents.length - 1];
+  assert(lastEv && lastEv.isRechamber === true, `Expected isRechamber event on ${wid}`);
+  if (expectEject) {
+    assert(LAB.visualizer.casings.some((c) => c.isLiveEject === true), `Expected live unfired eject on ${wid}`);
+  } else {
+    assert.strictEqual(LAB.visualizer.casings.some((c) => c.isLiveEject === true), false, `Did not expect slide eject on ${wid}`);
+  }
+  for (const frac of [0.25, 0.75]) {
+    simRealSec += (lastEv.durSim * frac);
+    LAB.state.simClockSec = lastEv.startSimSec + lastEv.durSim * frac;
+    const kin = LAB.xrayRenderer.getCycleKinematics(LAB.getSimStateSnapshot());
+    assert.strictEqual(kin.isRechamber, true);
+    assert.strictEqual(kin.burn, 0, `Rechamber burn must remain 0 on ${wid}`);
+    elementsById['xray-canvas']._ctx._resetDepth();
+    LAB.xrayRenderer.draw(elementsById['xray-cycle-readout']);
+    assert.strictEqual(elementsById['xray-canvas']._ctx._getDepth(), 0);
+    elementsById['sim-canvas']._ctx._resetDepth();
+    LAB.visualizer.draw(0.016);
+    assert.strictEqual(elementsById['sim-canvas']._ctx._getDepth(), 0);
+  }
+}
+
+// Exercise flechette, buck_and_ball, and tracer projectiles in sim visualizer
+for (const [wid, ammoId, pred] of [
+  ['benelli_m4', 'flechette', (b) => b.isFlechette],
+  ['flintlock', '69_buckball', (b) => b.isBall],
+  ['g3', '308_m62', (b) => b.isTracer]
+]) {
+  resetWeapon(wid);
+  LAB.state.ammoTypeId = ammoId;
+  LAB.syncAllUi();
+  elementsById['btn-single'].click();
+  advanceReal(0.05, 0.005);
+  assert(LAB.visualizer.bullets.some(pred), `Expected visual projectile flag for ${wid}/${ammoId}`);
+  elementsById['sim-canvas']._ctx._resetDepth();
+  LAB.visualizer.draw(0.016);
+  assert.strictEqual(elementsById['sim-canvas']._ctx._getDepth(), 0);
+}
+
 LAB.state.preferredAmmoMode = 'super';
 LAB.selectWeapon('m4a1');
 
