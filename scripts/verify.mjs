@@ -226,6 +226,7 @@ const elementsById = {
   'ammo-type-label': new ElementMock('ammo-type-label', 'span'),
   'ammo-profile-badge': new ElementMock('ammo-profile-badge', 'span'),
   'ammo-type-group': new ElementMock('ammo-type-group', 'div'),
+  'ammo-load-note': new ElementMock('ammo-load-note', 'p'),
   'telem-vel': new ElementMock('telem-vel', 'span'),
   'telem-mach': new ElementMock('telem-mach', 'span'),
   'telem-energy': new ElementMock('telem-energy', 'span'),
@@ -708,22 +709,28 @@ LAB.selectWeapon('m4a1');
 // ============================================================
 // 6. Bullet-Dependent Wipe Wear, Multi-Ammo Selector & Visual Rechambering
 // ============================================================
-assert(distHtml.includes('id="ammo-type-wrap"') && distHtml.includes('id="wipe-wear-rate"'), 'dist/index.html missing ammo selector or wear readout');
+assert(
+  distHtml.includes('id="ammo-type-wrap"') && distHtml.includes('id="wipe-wear-rate"') && distHtml.includes('id="ammo-load-note"'),
+  'dist/index.html missing ammo selector, wipe wear readout, or ammo load note'
+);
 
-// Wipe wear physics across bullet shapes & calibers
+// Wipe wear physics across wipe-compatible bullet shapes & calibers
 for (const wid of ['m4a1', 'ak47', 'g19', 'm1911', 'welrod']) {
   const w = LAB.WEAPONS[wid];
   const suppDry = LAB.computeSuppressionMetrics(w, 'baffles_wipes', 100, 'dry', 100);
   const suppWet = LAB.computeSuppressionMetrics(w, 'baffles_wipes', 100, 'wet', 100);
-  const wears = {};
+  const safeWears = [];
   for (const at of w.ammoTypes) {
+    if (LAB.isWipeIncompatibleAmmo(at)) continue;
     const ball = LAB.computeBallistics(w, 'sub', at.id, 50);
-    wears[at.profile] = LAB.computeWipeWearPerShot(w, ball, suppDry);
+    const wearDry = LAB.computeWipeWearPerShot(w, ball, suppDry);
     const wearWet = LAB.computeWipeWearPerShot(w, ball, suppWet);
-    assert(wearWet < wears[at.profile] || wears[at.profile] === 0.8, `Expected wet wipes to reduce wear on ${wid}/${at.id}`);
+    assert(wearWet < wearDry || wearDry === 0.8, `Expected wet wipes to reduce wear on ${wid}/${at.id}`);
+    safeWears.push(wearDry);
   }
-  const lowProfile = wears.fmj_rn || wears.fn || wears.spitzer;
-  assert(wears.jhp > lowProfile * 1.5, `Expected JHP (${wears.jhp}) to wear much faster than ${lowProfile} on ${wid}`);
+  const minWear = Math.min(...safeWears);
+  const maxWear = Math.max(...safeWears);
+  assert(maxWear > minWear * 1.25, `Expected wipe wear differentiation on ${wid} (min=${minWear}, max=${maxWear})`);
 }
 
 const w22 = LAB.computeWipeWearPerShot(
@@ -738,7 +745,7 @@ const w45 = LAB.computeWipeWearPerShot(
 );
 assert(w22 < w45, `Expected .22 LR Lead RN (${w22}) to wear wipes less than .45 ACP FMJ (${w45})`);
 
-// Live firing with Welrod .32 JHP erodes wipes > 2.5x faster than .32 FMJ RN
+// Live firing with Welrod .32 Wadcutter erodes wipes > 2.2x faster than .32 FMJ RN
 resetWeapon('welrod');
 LAB.state.suppressorMode = 'baffles_wipes';
 LAB.state.wipeWetMode = 'dry';
@@ -751,15 +758,93 @@ const fmjDrop = 100 - LAB.state.wipeIntegrity;
 
 shotLog.length = 0;
 LAB.state.wipeIntegrity = 100;
-const welrodJhpBtn = elementsById['ammo-type-group'].querySelectorAll('button').find((b) => b.getAttribute('data-ammotype') === '32_jhp');
-assert(welrodJhpBtn, 'Expected 32_jhp button on Welrod');
-elementsById['ammo-type-group'].dispatchEvent({ type: 'click', target: welrodJhpBtn });
+const welrodWcBtn = elementsById['ammo-type-group'].querySelectorAll('button').find((b) => b.getAttribute('data-ammotype') === '32_wc');
+assert(welrodWcBtn, 'Expected 32_wc button on Welrod');
+elementsById['ammo-type-group'].dispatchEvent({ type: 'click', target: welrodWcBtn });
 assert.strictEqual(shotLog.length, 0, 'Rechambering on ammo switch must not fire a shot');
 advanceReal(2.1, 0.005); // finish Welrod bolt cycle & rechamber before firing again
 elementsById['btn-single'].click();
 advanceReal(0.05, 0.005);
-const jhpDrop = 100 - LAB.state.wipeIntegrity;
-assert(jhpDrop > fmjDrop * 2.5, `Expected JHP wipe drop (${jhpDrop}%) > 2.5x FMJ drop (${fmjDrop}%)`);
+const wcDrop = 100 - LAB.state.wipeIntegrity;
+assert(wcDrop > fmjDrop * 2.2, `Expected Wadcutter wipe drop (${wcDrop}%) > 2.2x FMJ drop (${fmjDrop}%)`);
+
+// JHP + Rubber Wipes two-way incompatibility guard (prevents baffle lock)
+assert.strictEqual(
+  LAB.WEAPONS.welrod.ammoTypes.some((at) => LAB.isWipeIncompatibleAmmo(at)),
+  false,
+  'Integral-wipe Welrod must not offer JHP loads'
+);
+for (const wid of allIds) {
+  const w = LAB.WEAPONS[wid];
+  if (w.ammoTypes && w.ammoTypes.length > 0) {
+    assert.strictEqual(
+      LAB.isWipeIncompatibleAmmo(w.ammoTypes[0]),
+      false,
+      `Default ammoTypes[0] on ${wid} must be wipe-compatible`
+    );
+  }
+}
+
+const suppModeBtns = elementsById['supp-mode-group'].querySelectorAll('button');
+const bafflesOnlyBtn = suppModeBtns.find((b) => b.getAttribute('data-supp') === 'baffles');
+const bafflesWipesBtn = suppModeBtns.find((b) => b.getAttribute('data-supp') === 'baffles_wipes');
+assert(bafflesOnlyBtn && bafflesWipesBtn, 'Missing suppressor buttons');
+
+const wipeCapableJhpWeapons = [
+  'sharps', 'luger', 'g19', 'm1911', 'mp5', 'vector', 'm4a1', 'ak47',
+  'ppk', 'ruger_mk4', 'thompson_m1a1', 'mp40', 'uzi', 'p90'
+];
+for (const wid of wipeCapableJhpWeapons) {
+  const w = LAB.WEAPONS[wid];
+  const safeAmmo = w.ammoTypes[0];
+  const jhpAmmo = w.ammoTypes.find((at) => LAB.isWipeIncompatibleAmmo(at));
+  assert(jhpAmmo, `Expected a JHP load on ${wid}`);
+
+  // 1) JHP active -> Baffles+Wipes disabled + warning shown
+  resetWeapon(wid);
+  const jhpBtn = elementsById['ammo-type-group'].querySelectorAll('button').find((b) => b.getAttribute('data-ammotype') === jhpAmmo.id);
+  assert(jhpBtn, `Missing JHP button ${jhpAmmo.id} on ${wid}`);
+  elementsById['ammo-type-group'].dispatchEvent({ type: 'click', target: jhpBtn });
+  assert.strictEqual(LAB.state.ammoTypeId, jhpAmmo.id);
+  assert.strictEqual(bafflesWipesBtn.disabled, true, `baffles_wipes must be disabled when JHP is active on ${wid}`);
+  assert.strictEqual(bafflesWipesBtn.classList.contains('opacity-40'), true);
+  assert.strictEqual(bafflesWipesBtn.classList.contains('cursor-not-allowed'), true);
+  assert.strictEqual(elementsById['supp-compat-note'].classList.contains('hidden'), false, `Expected baffle-lock note on ${wid}`);
+  assert(elementsById['supp-compat-note'].textContent.toLowerCase().includes('baffle lock'));
+  elementsById['supp-mode-group'].dispatchEvent({ type: 'click', target: bafflesWipesBtn });
+  assert.strictEqual(LAB.state.suppressorMode, 'none');
+  assert.strictEqual(LAB.resolveSuppressorMode(w, 'baffles_wipes', jhpAmmo), 'baffles');
+  assert.strictEqual(LAB.computeSuppressionMetrics(w, 'baffles_wipes', 100, 'dry', 100, jhpAmmo).mode, 'baffles');
+  elementsById['supp-mode-group'].dispatchEvent({ type: 'click', target: bafflesOnlyBtn });
+  assert.strictEqual(LAB.state.suppressorMode, 'baffles');
+  assert.strictEqual(LAB.state.ammoTypeId, jhpAmmo.id);
+
+  // 2) Wipes active -> JHP button disabled + #ammo-load-note shown
+  resetWeapon(wid);
+  assert.strictEqual(elementsById['ammo-load-note'].classList.contains('hidden'), true);
+  elementsById['supp-mode-group'].dispatchEvent({ type: 'click', target: bafflesWipesBtn });
+  assert.strictEqual(LAB.state.suppressorMode, 'baffles_wipes');
+  const jhpBtnAfterWipes = elementsById['ammo-type-group'].querySelectorAll('button').find((b) => b.getAttribute('data-ammotype') === jhpAmmo.id);
+  assert.strictEqual(jhpBtnAfterWipes.disabled, true, `JHP button must be disabled when wipes are active on ${wid}`);
+  assert.strictEqual(jhpBtnAfterWipes.classList.contains('opacity-40'), true);
+  assert.strictEqual(jhpBtnAfterWipes.classList.contains('cursor-not-allowed'), true);
+  assert.strictEqual(elementsById['ammo-load-note'].classList.contains('hidden'), false, `Expected #ammo-load-note visible when wipes active on ${wid}`);
+  assert(elementsById['ammo-load-note'].textContent.toLowerCase().includes('baffle lock'));
+  elementsById['ammo-type-group'].dispatchEvent({ type: 'click', target: jhpBtnAfterWipes });
+  assert.strictEqual(LAB.state.ammoTypeId, safeAmmo.id, `Disabled JHP button click must not change ammo on ${wid}`);
+
+  // 3) Programmatic safety backstop: combining JHP + baffles_wipes auto-steps down to baffles
+  LAB.state.ammoTypeId = jhpAmmo.id;
+  LAB.state.suppressorMode = 'baffles_wipes';
+  LAB.syncAllUi();
+  assert.strictEqual(LAB.state.suppressorMode, 'baffles', `syncAllUi must resolve JHP + baffles_wipes to baffles on ${wid}`);
+}
+
+// Unsuppressable revolver (sw_m29) keeps JHP enabled and #ammo-load-note hidden
+resetWeapon('sw_m29');
+const m29JhpBtn = elementsById['ammo-type-group'].querySelectorAll('button').find((b) => b.getAttribute('data-ammotype') === '44mag_jhp');
+assert(m29JhpBtn && m29JhpBtn.disabled === false, 'Expected 44mag_jhp enabled on unsuppressable sw_m29');
+assert.strictEqual(elementsById['ammo-load-note'].classList.contains('hidden'), true);
 
 // Selector visibility across single-load vs multi-ammo weapons + subsonic-only ammo locking
 for (const wid of allIds) {
