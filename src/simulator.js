@@ -1120,8 +1120,8 @@ export function initBallisticsLab(exposeForTest) {
       mm: 7.65, prof: 'fmj_rn',
       types: [
         { id: '32_fmj', name: '71gr FMJ RN', shortLabel: 'FMJ RN', profile: 'fmj_rn', subsonicOnly: true },
-        { id: '32_jhp', name: '60gr JHP', shortLabel: 'JHP', profile: 'jhp', caseStyle: 'nickel', super: { vel: 248, massG: 3.9 }, sub: { vel: 248, massG: 3.9 }, subsonicOnly: true },
-        { id: '32_lfn', name: '73gr Lead FN', shortLabel: 'Lead FN', profile: 'fn', leadNose: true, super: { vel: 225, massG: 4.7 }, sub: { vel: 225, massG: 4.7 }, subsonicOnly: true }
+        { id: '32_lfn', name: '73gr Lead FN', shortLabel: 'Lead FN', profile: 'fn', leadNose: true, super: { vel: 225, massG: 4.7 }, sub: { vel: 225, massG: 4.7 }, subsonicOnly: true },
+        { id: '32_wc', name: '73gr Wadcutter', shortLabel: 'Wadcutter', profile: 'wadcutter', leadNose: true, super: { vel: 218, massG: 4.7 }, sub: { vel: 218, massG: 4.7 }, subsonicOnly: true }
       ]
     },
     kar98k: { mm: 7.92, prof: 'spitzer' },
@@ -1143,6 +1143,7 @@ export function initBallisticsLab(exposeForTest) {
       mm: 9.0, prof: 'fmj_rn',
       types: [
         { id: '380_fmj', name: '95gr FMJ RN', shortLabel: 'FMJ RN', profile: 'fmj_rn', subsonicOnly: true },
+        { id: '380_fn', name: '95gr Flat-Nose', shortLabel: 'Flat-Nose', profile: 'fn', leadNose: true, super: { vel: 282, massG: 6.2 }, sub: { vel: 282, massG: 6.2 }, subsonicOnly: true },
         { id: '380_jhp', name: '90gr JHP', shortLabel: 'JHP', profile: 'jhp', caseStyle: 'nickel', super: { vel: 302, massG: 5.8 }, sub: { vel: 302, massG: 5.8 }, subsonicOnly: true }
       ]
     },
@@ -1235,11 +1236,22 @@ export function initBallisticsLab(exposeForTest) {
     return Number((0.60 * widthFactor).toFixed(4));
   }
 
-  function resolveSuppressorMode(weapon, requestedMode) {
+  function isWipeIncompatibleAmmo(ammoType) {
+    if (!ammoType) return false;
+    return ammoType.profile === 'jhp' || Boolean(ammoType.noWipes);
+  }
+
+  function resolveSuppressorMode(weapon, requestedMode, ammoType) {
     const mode = SUPPRESSOR_MODES.indexOf(requestedMode) >= 0 ? requestedMode : 'none';
     if (!weapon.canSuppress) return 'none';
-    if (weapon.integralSuppressor && mode === 'none') return 'baffles_wipes';
-    if (mode === 'baffles_wipes' && !weapon.allowWipes) return 'baffles';
+    const activeAmmo = ammoType && typeof ammoType === 'object'
+      ? ammoType
+      : (typeof ammoType === 'string' ? resolveAmmoType(weapon, ammoType) : null);
+    const wipeBlockedByAmmo = isWipeIncompatibleAmmo(activeAmmo);
+    if (weapon.integralSuppressor && mode === 'none') {
+      return wipeBlockedByAmmo ? 'baffles' : 'baffles_wipes';
+    }
+    if (mode === 'baffles_wipes' && (!weapon.allowWipes || wipeBlockedByAmmo)) return 'baffles';
     return mode;
   }
 
@@ -1269,8 +1281,8 @@ export function initBallisticsLab(exposeForTest) {
     return mode;
   }
 
-  function computeSuppressionMetrics(weapon, requestedMode, wipeIntegrity, wipeWetMode, wetFluid) {
-    const mode = resolveSuppressorMode(weapon, requestedMode);
+  function computeSuppressionMetrics(weapon, requestedMode, wipeIntegrity, wipeWetMode, wetFluid, ammoType) {
+    const mode = resolveSuppressorMode(weapon, requestedMode, ammoType);
     const wetMode = WET_MODES.indexOf(wipeWetMode) >= 0 ? wipeWetMode : 'dry';
     const wetLevel = wetFluid === undefined ? 100 : wetFluid;
     const wetFrac = (mode === 'baffles_wipes' && wetMode === 'wet') ? (clampWipeIntegrity(wetLevel) / 100) : 0;
@@ -1488,9 +1500,9 @@ export function initBallisticsLab(exposeForTest) {
   }
 
   function computeShotAudioParams(weapon, suppressorMode, wipeIntegrity, ammoMode, effectiveRpm, timeScale, canOxygen, wipeWetMode, wetFluid, burstOpts) {
-    const supp = computeSuppressionMetrics(weapon, suppressorMode, wipeIntegrity, wipeWetMode, wetFluid);
     const ammoTypeId = (burstOpts && burstOpts.ammoTypeId) || 'buckshot';
     const ball = computeBallistics(weapon, ammoMode, ammoTypeId);
+    const supp = computeSuppressionMetrics(weapon, suppressorMode, wipeIntegrity, wipeWetMode, wetFluid, ball.ammoType);
     const effectiveGas = weapon.gasPressure * (ball.gasMult || 1);
     const isSuppressed = supp.mode !== 'none';
     const baseTail = isSuppressed
@@ -2811,7 +2823,7 @@ export function initBallisticsLab(exposeForTest) {
       if (!weapon || weapon.ejectStyle === 'none' || weapon.isRevolver || weapon.isFlintlock || weapon.isCaseless) {
         return;
       }
-      const suppMode = resolveSuppressorMode(weapon, st ? st.suppressorMode : 'none');
+      const suppMode = resolveSuppressorMode(weapon, st ? st.suppressorMode : 'none', st ? st.ammoTypeId : null);
       const rangeMeters = (st && st.rangeMeters) || 50;
       const geom = this._getGeometry(weapon, suppMode, rangeMeters);
       const s = geom.s;
@@ -3123,7 +3135,7 @@ export function initBallisticsLab(exposeForTest) {
 
     _spawnVisualShot(ev, ageSec) {
       const weapon = WEAPONS[ev.weaponId] || WEAPONS.m4a1;
-      const supp = computeSuppressionMetrics(weapon, ev.suppressorMode, ev.wipeIntegrity, ev.wipeWetMode, ev.wetFluid);
+      const supp = computeSuppressionMetrics(weapon, ev.suppressorMode, ev.wipeIntegrity, ev.wipeWetMode, ev.wetFluid, ev.ammoTypeId || ev.shotgunPayload);
       const rangeMeters = ev.rangeMeters || this.getState().rangeMeters || 50;
       const ball = computeBallistics(weapon, ev.ammoMode, ev.ammoTypeId || ev.shotgunPayload, rangeMeters);
       const geom = this._getGeometry(weapon, supp.mode, rangeMeters);
@@ -3589,7 +3601,7 @@ export function initBallisticsLab(exposeForTest) {
 
     _advancePhysics(simDt, realDt, state) {
       const weapon = state.weapon;
-      const supp = computeSuppressionMetrics(weapon, state.suppressorMode, state.wipeIntegrity, state.wipeWetMode, state.wetFluid);
+      const supp = computeSuppressionMetrics(weapon, state.suppressorMode, state.wipeIntegrity, state.wipeWetMode, state.wetFluid, state.ammoTypeId || state.shotgunPayload);
       const geom = this._getGeometry(weapon, supp.mode, state.rangeMeters);
 
       // Spring-damper recoil & climb
@@ -3742,7 +3754,7 @@ export function initBallisticsLab(exposeForTest) {
       const p = this.palette;
       const state = this.getState();
       const weapon = state.weapon;
-      const supp = computeSuppressionMetrics(weapon, state.suppressorMode, state.wipeIntegrity);
+      const supp = computeSuppressionMetrics(weapon, state.suppressorMode, state.wipeIntegrity, state.wipeWetMode, state.wetFluid, state.ammoTypeId || state.shotgunPayload);
       const geom = this._getGeometry(weapon, supp.mode, state.rangeMeters);
       const schlieren = state.schlierenEnabled;
 
@@ -8153,7 +8165,7 @@ export function initBallisticsLab(exposeForTest) {
     draw(readoutEl) {
       const st = this.getState();
       const weapon = st.weapon;
-      const supp = computeSuppressionMetrics(weapon, st.suppressorMode, st.wipeIntegrity, st.wipeWetMode, st.wetFluid);
+      const supp = computeSuppressionMetrics(weapon, st.suppressorMode, st.wipeIntegrity, st.wipeWetMode, st.wetFluid, st.ammoTypeId || st.shotgunPayload);
       const kin = this.getCycleKinematics(st);
       const ball = computeBallistics(weapon, st.ammoMode, st.ammoTypeId || st.shotgunPayload, st.rangeMeters);
       this._activeAmmoVis = ball.visual;
@@ -10153,6 +10165,7 @@ export function initBallisticsLab(exposeForTest) {
   const ammoTypeLabel = document.getElementById('ammo-type-label');
   const ammoProfileBadge = document.getElementById('ammo-profile-badge');
   const ammoTypeGroup = document.getElementById('ammo-type-group');
+  const ammoLoadNote = document.getElementById('ammo-load-note');
   const telemVel = document.getElementById('telem-vel');
   const telemMach = document.getElementById('telem-mach');
   const telemEnergy = document.getElementById('telem-energy');
@@ -10338,10 +10351,11 @@ export function initBallisticsLab(exposeForTest) {
     const activeAmmo = resolveAmmoType(weapon, state.ammoTypeId);
     state.ammoTypeId = activeAmmo ? activeAmmo.id : null;
     if (weapon.isShotgun && activeAmmo) state.shotgunPayload = activeAmmo.id;
-    state.suppressorMode = resolveSuppressorMode(weapon, state.suppressorMode);
+    state.suppressorMode = resolveSuppressorMode(weapon, state.suppressorMode, activeAmmo);
     state.ammoMode = resolveAmmoMode(weapon, state.ammoMode, activeAmmo);
-    const supp = computeSuppressionMetrics(weapon, state.suppressorMode, state.wipeIntegrity, state.wipeWetMode, state.wetFluid);
+    const supp = computeSuppressionMetrics(weapon, state.suppressorMode, state.wipeIntegrity, state.wipeWetMode, state.wetFluid, activeAmmo);
     const ball = computeBallistics(weapon, state.ammoMode, state.ammoTypeId || state.shotgunPayload, state.rangeMeters);
+    const wipeBlockedByAmmo = isWipeIncompatibleAmmo(activeAmmo);
 
     // Fire dot + Burst label + Auto + TimeScale buttons
     if (isFiringActive()) fireDot.classList.add('animate-pulse');
@@ -10364,9 +10378,17 @@ export function initBallisticsLab(exposeForTest) {
       if (weapon.integralSuppressor && mode === 'none') return true;
       if (mode === 'none') return false;
       if (!weapon.canSuppress) return true;
-      if (mode === 'baffles_wipes' && !weapon.allowWipes) return true;
+      if (mode === 'baffles_wipes' && (!weapon.allowWipes || wipeBlockedByAmmo)) return true;
       return false;
     });
+    const suppBtns = suppModeGroup.querySelectorAll('button');
+    for (let i = 0; i < suppBtns.length; i++) {
+      if (suppBtns[i].getAttribute('data-supp') === 'baffles_wipes') {
+        suppBtns[i].title = (weapon.canSuppress && weapon.allowWipes && wipeBlockedByAmmo)
+          ? 'Disabled: hollow-point (JHP) catches rubber wipes and risks baffle lock'
+          : '';
+      }
+    }
 
     suppDbBadge.textContent = supp.dbReduction > 0 ? '-' + supp.dbReduction + ' dB' : '0 dB';
     if (!weapon.canSuppress) {
@@ -10377,6 +10399,9 @@ export function initBallisticsLab(exposeForTest) {
       suppCompatNote.classList.remove('hidden');
     } else if (!weapon.allowWipes) {
       suppCompatNote.textContent = weapon.noWipesReason;
+      suppCompatNote.classList.remove('hidden');
+    } else if (wipeBlockedByAmmo) {
+      suppCompatNote.textContent = 'Hollow-point (JHP) catches rubber wipes and risks baffle lock - use Baffles only or switch to FMJ/solid load.';
       suppCompatNote.classList.remove('hidden');
     } else {
       suppCompatNote.classList.add('hidden');
@@ -10455,10 +10480,36 @@ export function initBallisticsLab(exposeForTest) {
     styleSegmentGroup(rangeScaleGroup, 'data-range', state.rangeMeters);
     const hasAmmoTypes = Boolean(weapon.ammoTypes && weapon.ammoTypes.length > 0);
     if (ammoTypeWrap) ammoTypeWrap.classList.toggle('hidden', !hasAmmoTypes);
+    let hasWipeBlockedOption = false;
     if (hasAmmoTypes && activeAmmo) {
       if (ammoTypeLabel) ammoTypeLabel.textContent = weapon.isShotgun ? '12-Gauge Load' : 'Ammunition Load';
       if (ammoProfileBadge) ammoProfileBadge.textContent = ball.bulletProfileLabel;
-      if (ammoTypeGroup) styleSegmentGroup(ammoTypeGroup, 'data-ammotype', activeAmmo.id);
+      if (ammoTypeGroup) {
+        styleSegmentGroup(ammoTypeGroup, 'data-ammotype', activeAmmo.id, function (ammoId) {
+          const candidate = resolveAmmoType(weapon, ammoId);
+          const blocked = wipesActive && isWipeIncompatibleAmmo(candidate);
+          if (blocked) hasWipeBlockedOption = true;
+          return blocked;
+        });
+        const atBtns = ammoTypeGroup.querySelectorAll('button');
+        for (let i = 0; i < atBtns.length; i++) {
+          const candidate = resolveAmmoType(weapon, atBtns[i].getAttribute('data-ammotype'));
+          if (candidate) {
+            atBtns[i].title = (wipesActive && isWipeIncompatibleAmmo(candidate))
+              ? (candidate.name + ' - disabled with rubber wipes (risks baffle lock); switch to None or Baffles')
+              : candidate.name;
+          }
+        }
+      }
+    }
+    if (ammoLoadNote) {
+      if (hasAmmoTypes && hasWipeBlockedOption) {
+        ammoLoadNote.textContent = 'JHP disabled while rubber wipes are mounted (expands on wipes and risks baffle lock) - switch to None or Baffles to load JHP.';
+        ammoLoadNote.classList.remove('hidden');
+      } else {
+        ammoLoadNote.textContent = '';
+        ammoLoadNote.classList.add('hidden');
+      }
     }
 
     telemVel.textContent = ball.velMs + ' m/s';
@@ -10611,16 +10662,16 @@ export function initBallisticsLab(exposeForTest) {
       );
       const leadReal = Math.max(0, shotTime - now);
       const shotSimSec = state.simClockSec + leadReal * state.timeScale;
-      const suppMode = resolveSuppressorMode(weapon, state.suppressorMode);
       const shotAmmoType = resolveAmmoType(weapon, state.ammoTypeId);
       const shotAmmoTypeId = shotAmmoType ? shotAmmoType.id : state.shotgunPayload;
+      const suppMode = resolveSuppressorMode(weapon, state.suppressorMode, shotAmmoType);
       const shotAmmoMode = resolveAmmoMode(weapon, state.ammoMode, shotAmmoType);
       const ball = computeBallistics(weapon, shotAmmoMode, shotAmmoTypeId, state.rangeMeters);
       const shotIntegrity = state.wipeIntegrity;
       const shotWetMode = state.wipeWetMode;
       const shotWetFluid = state.wetFluid;
       const shotOxygen = state.canOxygen;
-      const suppForShot = computeSuppressionMetrics(weapon, suppMode, shotIntegrity, shotWetMode, shotWetFluid);
+      const suppForShot = computeSuppressionMetrics(weapon, suppMode, shotIntegrity, shotWetMode, shotWetFluid, shotAmmoType);
 
       audio.updateRateFilter(shotAcousticRpm, shotTime);
       audio.triggerShot(shotTime, {
@@ -10861,7 +10912,8 @@ export function initBallisticsLab(exposeForTest) {
     if (!btn || btn.disabled) return;
     const mode = btn.getAttribute('data-supp');
     if (SUPPRESSOR_MODES.indexOf(mode) < 0) return;
-    state.suppressorMode = resolveSuppressorMode(WEAPONS[state.weaponId], mode);
+    const w = WEAPONS[state.weaponId];
+    state.suppressorMode = resolveSuppressorMode(w, mode, resolveAmmoType(w, state.ammoTypeId));
     syncAllUi();
   });
 
@@ -10931,6 +10983,7 @@ export function initBallisticsLab(exposeForTest) {
       const weapon = WEAPONS[state.weaponId];
       const nextAmmo = resolveAmmoType(weapon, nextId);
       if (!nextAmmo || nextAmmo.id === state.ammoTypeId) return;
+      if (state.suppressorMode === 'baffles_wipes' && isWipeIncompatibleAmmo(nextAmmo)) return;
 
       const prevAmmo = resolveAmmoType(weapon, state.ammoTypeId);
       const prevBall = computeBallistics(weapon, state.ammoMode, prevAmmo ? prevAmmo.id : null, state.rangeMeters);
@@ -11056,7 +11109,7 @@ export function initBallisticsLab(exposeForTest) {
     exposeForTest({
       WEAPONS, WEAPON_GROUPS, TIME_SCALES, RANGE_SCALES, SUPPRESSOR_MODES,
       LIMITER_CEILING, DRIVE_HEADROOM, LIMITER_CURVE_SIZE,
-      getThemePalette, buildSoftLimiterCurve, resolveSuppressorMode, isInherentlySubsonic, resolveAmmoType, resolveAmmoMode,
+      getThemePalette, buildSoftLimiterCurve, isWipeIncompatibleAmmo, resolveSuppressorMode, isInherentlySubsonic, resolveAmmoType, resolveAmmoMode,
       BULLET_PROFILE_WEAR, computeWipeWearPerShot, erodeWipeIntegrity,
       computeSuppressionMetrics, computeBallistics, computeRateScaling, computeAcousticRpm, computeShotAudioParams,
       computeCycleReadiness, computeBurstStepRpm, resolveActiveCycle, computeFloatingCarriageFrac,
