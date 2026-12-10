@@ -30,6 +30,7 @@ const srcHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 const notFoundHtml = fs.readFileSync(path.join(distDir, '404.html'), 'utf8');
 const simSrc = fs.readFileSync(path.join(rootDir, 'src', 'simulator.js'), 'utf8');
 const mainSrc = fs.readFileSync(path.join(rootDir, 'src', 'main.js'), 'utf8');
+const stylesSrc = fs.readFileSync(path.join(rootDir, 'src', 'styles.css'), 'utf8');
 const headersTxt = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');
 
 // Zero external runtime CDN URLs
@@ -70,11 +71,14 @@ assert(headersTxt.includes('X-Frame-Options: DENY'), 'Missing X-Frame-Options: D
 assert(headersTxt.includes('Referrer-Policy: no-referrer'), 'Missing Referrer-Policy');
 assert(headersTxt.includes('Permissions-Policy:'), 'Missing Permissions-Policy');
 
-// Compiled CSS includes dynamic utility classes & custom theme variables
+// Compiled CSS includes dynamic utility classes, custom theme variables & mobile rules
 const compiledCss = cssBundles.map((f) => fs.readFileSync(path.join(assetsDir, f), 'utf8')).join('\n');
-for (const needle of ['animate-pulse', 'opacity-40', 'cursor-not-allowed', '--primary', '--card', 'meter-bar']) {
+for (const needle of ['animate-pulse', 'opacity-40', 'cursor-not-allowed', '--primary', '--card', 'meter-bar', 'xray-stacked', '390px', 'touch-pan-y', 'grid-cols-3', 'col-span-3']) {
   assert(compiledCss.includes(needle), `Compiled CSS missing "${needle}"`);
 }
+assert(stylesSrc.includes('.xray-stacked') && stylesSrc.includes('390px'), 'src/styles.css missing mobile stacked rule');
+assert(/id="sim-canvas"[^>]*touch-pan-y/.test(srcHtml), '#sim-canvas must use touch-pan-y');
+assert(/id="btn-fire"[^>]*touch-none/.test(srcHtml), '#btn-fire must retain touch-none');
 
 // Validate wrangler.jsonc
 const wranglerRaw = fs.readFileSync(path.join(rootDir, 'wrangler.jsonc'), 'utf8');
@@ -92,7 +96,9 @@ const currentCtxHolder = { ctx: null };
 function makeTrackedContext() {
   const fills = [];
   const texts = [];
+  const lines = [];
   let currentPath = [];
+  let lastPt = null;
   const gradient = { addColorStop: () => {} };
   const checkNums = (args, name) => {
     for (const a of args) {
@@ -112,15 +118,15 @@ function makeTrackedContext() {
     translate: (...a) => checkNums(a, 'translate'),
     rotate: (...a) => checkNums(a, 'rotate'),
     scale: (...a) => checkNums(a, 'scale'),
-    beginPath: () => { currentPath = []; },
+    beginPath: () => { currentPath = []; lastPt = null; },
     closePath: () => {},
-    moveTo: (x, y) => { checkNums([x, y], 'moveTo'); currentPath.push([x, y]); },
-    lineTo: (x, y) => { checkNums([x, y], 'lineTo'); currentPath.push([x, y]); },
+    moveTo: (x, y) => { checkNums([x, y], 'moveTo'); lastPt = [x, y]; currentPath.push([x, y]); },
+    lineTo: (x, y) => { checkNums([x, y], 'lineTo'); if (lastPt) lines.push([lastPt[0], lastPt[1], x, y]); lastPt = [x, y]; currentPath.push([x, y]); },
     arc: (...a) => { checkNums(a, 'arc'); if (a[2] < 0) throw new Error('Negative arc radius: ' + a[2]); },
     arcTo: (...a) => checkNums(a, 'arcTo'),
     ellipse: (...a) => { checkNums(a, 'ellipse'); if (a[2] < 0 || a[3] < 0) throw new Error('Negative ellipse radius'); },
     rect: (x, y, w, h) => { checkNums([x, y, w, h], 'rect'); currentPath.push([x, y], [x + w, y + h]); },
-    roundRect: (...a) => checkNums(a, 'roundRect'),
+    roundRect: (x, y, w, h, ...rest) => { checkNums([x, y, w, h, ...rest], 'roundRect'); currentPath.push([x, y], [x + w, y + h]); },
     quadraticCurveTo: (cx, cy, x, y) => { checkNums([cx, cy, x, y], 'quadraticCurveTo'); currentPath.push([cx, cy], [x, y]); },
     bezierCurveTo: (...a) => checkNums(a, 'bezierCurveTo'),
     fill: () => { fills.push({ style: ctx.fillStyle, pts: [...currentPath] }); },
@@ -136,8 +142,8 @@ function makeTrackedContext() {
     createLinearGradient: (...a) => { checkNums(a, 'createLinearGradient'); return gradient; },
     createRadialGradient: (...a) => { checkNums(a, 'createRadialGradient'); return gradient; },
     _getDepth: () => saveDepth, _resetDepth: () => { saveDepth = 0; },
-    _fills: fills, _texts: texts,
-    _clearLog: () => { fills.length = 0; texts.length = 0; }
+    _fills: fills, _texts: texts, _lines: lines,
+    _clearLog: () => { fills.length = 0; texts.length = 0; lines.length = 0; }
   };
   currentCtxHolder.ctx = ctx;
   return ctx;
@@ -410,12 +416,110 @@ for (const lightFlag of [false, true]) {
   }
 }
 
+// ============================================================
+// 3. Mobile Viewport & Touch Responsiveness Checks (360px portrait)
+// ============================================================
+// Touch swipe on #sim-canvas must scroll page (NOT fire); touch on #btn-fire MUST fire
+resetWeapon('m4a1');
+elementsById['sim-canvas'].dispatchEvent({ type: 'pointerdown', pointerType: 'touch', button: 0 });
+assert.strictEqual(LAB.state.isHoldFiring, false, 'Touch pointerdown on canvas must not trigger Hold to Fire');
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerdown', pointerType: 'touch', button: 0 });
+assert.strictEqual(LAB.state.isHoldFiring, true, 'Touch pointerdown on #btn-fire must trigger Hold to Fire');
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerup', pointerType: 'touch' });
+assert.strictEqual(LAB.state.isHoldFiring, false);
+
+// Toggle .xray-stacked on #xray-panel when equipping/removing suppressor
+resetWeapon('g19');
+assert.strictEqual(elementsById['xray-panel'].classList.contains('xray-stacked'), false);
+LAB.state.suppressorMode = 'baffles_wipes';
+LAB.syncAllUi();
+assert.strictEqual(elementsById['xray-panel'].classList.contains('xray-stacked'), true);
+LAB.state.suppressorMode = 'none';
+LAB.syncAllUi();
+assert.strictEqual(elementsById['xray-panel'].classList.contains('xray-stacked'), false);
+
+// Portrait phone HUD & Stacked X-Ray Cutaway checks at 360px width
+const origVisGetState = LAB.visualizer.getState;
+const origXrayGetState = LAB.xrayRenderer.getState;
+LAB.visualizer.width = 360;
+LAB.visualizer.height = 290;
+LAB.xrayRenderer.width = 360;
+LAB.xrayRenderer.height = 390;
+
+let mobilePasses = 0;
+for (const cfg of [
+  { id: 'an94', supp: 'baffles', range: 5, hyper: true },
+  { id: 'm134', supp: 'none', range: 50, hyper: false },
+  { id: 'g19', supp: 'baffles_wipes', range: 50, hyper: false },
+  { id: 'welrod', supp: 'baffles_wipes', range: 50, hyper: false },
+  { id: 'g11', supp: 'baffles', range: 50, hyper: true },
+  { id: 'nagant_m1895', supp: 'baffles_wipes', range: 5, hyper: false }
+]) {
+  const w = LAB.WEAPONS[cfg.id];
+  const pal = LAB.getThemePalette();
+  const dur = cfg.hyper ? (60 / w.burstRpm) : (60 / w.defaultRpm);
+  const st = {
+    weapon: w, rpm: w.defaultRpm, timeScale: 1, suppressorMode: cfg.supp,
+    cutawayEnabled: true, schlierenEnabled: false,
+    wipeIntegrity: 90, wipeWetMode: 'dry', wetFluid: 100,
+    ammoMode: w.integralSuppressor ? 'sub' : 'super', shotgunPayload: 'buckshot',
+    rangeMeters: cfg.range,
+    simClockSec: 1.0 + dur * 0.4,
+    lastShotSimSec: 1.0,
+    nextReadySimSec: 1.0 + dur,
+    cycleDurSim: dur,
+    cycleEvents: cfg.hyper ? [{
+      startSimSec: 1.0, durSim: dur, endSimSec: 1.0 + dur,
+      burstStep: 1, burstTotal: w.burstCount, isHyperburst: true, activeRpm: w.burstRpm
+    }] : [],
+    isFiring: true
+  };
+  LAB.visualizer.getState = () => st;
+  LAB.visualizer._advancePhysics(0.002, 0.002, st);
+  const hudCtx = elementsById['sim-canvas']._ctx;
+  hudCtx._clearLog();
+  hudCtx._resetDepth();
+  LAB.visualizer._drawHud(hudCtx, 360, st, LAB.computeSuppressionMetrics(w, cfg.supp, 90, 'dry', 100), { waveform: null, peakDb: -Infinity, clipped: false }, pal, false);
+  assert.strictEqual(hudCtx._getDepth(), 0, `Unbalanced save/restore in mobile _drawHud (${cfg.id})`);
+  for (const fill of hudCtx._fills) {
+    for (const [fx] of fill.pts) {
+      assert(fx >= 0 && fx <= 360, `HUD overflowed 360px canvas width on ${cfg.id}: x=${fx}`);
+    }
+  }
+
+  if (cfg.supp !== 'none') {
+    for (const lightFlag of [false, true]) {
+      isLightTheme = lightFlag;
+      LAB.xrayRenderer.refreshTheme();
+      const xctx = elementsById['xray-canvas']._ctx;
+      xctx._clearLog();
+      xctx._resetDepth();
+      LAB.xrayRenderer.getState = () => st;
+      LAB.xrayRenderer.draw(elementsById['xray-cycle-readout']);
+      assert.strictEqual(xctx._getDepth(), 0);
+      const splitY = Math.round(390 * 0.59);
+      assert(xctx._lines.some(([x0, y0, x1, y1]) => x0 === 12 && x1 === 348 && y0 === splitY && y1 === splitY), `Expected horizontal stack divider on ${cfg.id} at 360px`);
+      mobilePasses++;
+    }
+    isLightTheme = false;
+  }
+}
+
+// Restore default desktop dimensions
+LAB.visualizer.width = 760;
+LAB.visualizer.height = 360;
+LAB.visualizer.getState = origVisGetState;
+LAB.xrayRenderer.width = 760;
+LAB.xrayRenderer.height = 275;
+LAB.xrayRenderer.getState = origXrayGetState;
+
 console.log(JSON.stringify({
   status: 'PASS',
   jsBundles,
   cssBundles,
   weaponsCount: allIds.length,
   renderPasses,
+  mobilePasses,
   clippedSamples,
   limiterMaxLinear: +maxCurve.toFixed(5)
 }, null, 2));
