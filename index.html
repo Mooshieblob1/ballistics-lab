@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ballistics, Gas Dynamics &amp; RPM Lab</title>
+  <meta name="description" content="Interactive firearm ballistics, suppressor gas dynamics, mechanical X-ray cutaway, and RPM simulator across 40 weapons." />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta property="og:title" content="Ballistics, Gas Dynamics &amp; RPM Lab" />
+  <meta property="og:description" content="Interactive firearm ballistics, suppressor gas dynamics, mechanical X-ray cutaway, and RPM simulator across 40 weapons." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-3 sm:p-4 select-none">
+  <div class="max-w-5xl mx-auto space-y-3 min-w-0">
+    <!-- Top Site Header -->
+    <header class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+      <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+        <h1 class="text-sm font-semibold tracking-tight text-[var(--foreground)] m-0">Ballistics, Gas Dynamics &amp; RPM Lab</h1>
+        <span class="font-mono text-[var(--muted-foreground)]">40 weapons &#183; 35 CAD cutaways &#183; Web Audio DSP</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="btn-theme"
+          type="button"
+          aria-pressed="false"
+          class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer transition"
+        >Light Mode</button>
+        <a
+          href="https://github.com/Mooshieblob1/ballistics-lab"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition no-underline"
+        >GitHub</a>
+      </div>
+    </header>
+
+    <!-- Top Fire & Weapon Control Card -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2.5 min-w-0">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <label class="flex items-center gap-1.5 text-[var(--muted-foreground)] min-w-0">
+            <span class="font-medium text-[var(--foreground)]">Weapon</span>
+            <select
+              id="weapon-select"
+              class="px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] max-w-[220px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+            ></select>
+          </label>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              id="btn-fire"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-[0.98] transition cursor-pointer touch-none"
+            >
+              <span id="fire-dot" class="inline-block w-2 h-2 rounded-full bg-current opacity-85"></span>
+              <span>Hold to Fire</span>
+            </button>
+
+            <button
+              id="btn-single"
+              type="button"
+              class="px-2.5 py-1.5 rounded font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] active:scale-[0.98] transition cursor-pointer"
+            >
+              Single
+            </button>
+
+            <button
+              id="btn-burst"
+              type="button"
+              class="px-2.5 py-1.5 rounded font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] active:scale-[0.98] transition cursor-pointer"
+            >
+              3-Rd
+            </button>
+
+            <button
+              id="btn-auto"
+              type="button"
+              aria-pressed="false"
+              class="px-2.5 py-1.5 rounded font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer"
+            >
+              Auto
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <label for="rpm-slider" class="text-[var(--muted-foreground)]">RPM</label>
+            <input
+              id="rpm-slider"
+              type="range"
+              min="0"
+              max="1000"
+              value="562"
+              class="w-24 sm:w-32 accent-[var(--primary)] cursor-pointer min-w-0"
+            />
+            <input
+              id="rpm-input"
+              type="number"
+              min="6"
+              max="6000"
+              step="1"
+              value="800"
+              aria-label="RPM value"
+              class="w-[68px] px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono tabular-nums text-right focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+            />
+          </div>
+
+          <div id="timescale-group" class="inline-flex flex-wrap rounded border border-[var(--border)] bg-[var(--background)] overflow-hidden">
+            <button type="button" data-scale="1" class="px-2 py-1 font-mono cursor-pointer transition">1x</button>
+            <button type="button" data-scale="0.5" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.5x</button>
+            <button type="button" data-scale="0.25" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.25x</button>
+            <button type="button" data-scale="0.1" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.1x</button>
+            <button type="button" data-scale="0.05" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.05x</button>
+            <button type="button" data-scale="0.01" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.01x</button>
+            <button type="button" data-scale="0.002" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.002x</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ballistics & Gas Expansion Canvas Card -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2 space-y-2">
+      <div class="relative w-full h-[270px] sm:h-[310px] rounded-md border border-[var(--card-border)] overflow-hidden cursor-crosshair">
+        <canvas id="sim-canvas" tabindex="0" class="block w-full h-full touch-none focus:outline-none"></canvas>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-semibold text-[var(--foreground)]">Action &amp; Suppressor X-Ray Cutaway</span>
+          <span id="xray-action-badge" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] font-mono">DI Gas</span>
+        </div>
+        <div class="flex items-center gap-2 font-mono">
+          <span id="xray-cycle-readout" class="text-[var(--muted-foreground)]">Locked / Ready</span>
+          <button
+            id="btn-xray-toggle"
+            type="button"
+            aria-pressed="true"
+            class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer transition"
+          >Cutaway X-Ray [X]: ON</button>
+        </div>
+      </div>
+      <div id="xray-panel" class="relative w-full h-[235px] sm:h-[275px] rounded-md border border-[var(--card-border)] overflow-hidden">
+        <canvas id="xray-canvas" class="block w-full h-full touch-none"></canvas>
+      </div>
+    </div>
+
+    <!-- 3-Column Control & Ballistics Telemetry Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+      <!-- Card A: Suppressor & Gas Optics -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2.5 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-medium text-[var(--foreground)]">Suppressor &amp; Gas Optics</span>
+          <span id="supp-db-badge" class="font-mono tabular-nums text-[var(--muted-foreground)]">0 dB</span>
+        </div>
+
+        <div id="supp-mode-group" class="grid grid-cols-3 rounded border border-[var(--border)] overflow-hidden">
+          <button type="button" data-supp="none" class="px-2 py-1.5 text-center cursor-pointer transition">None</button>
+          <button type="button" data-supp="baffles" class="px-2 py-1.5 text-center border-l border-[var(--border)] cursor-pointer transition">Baffles</button>
+          <button type="button" data-supp="baffles_wipes" class="px-2 py-1.5 text-center border-l border-[var(--border)] cursor-pointer transition">Baffles+Wipes</button>
+        </div>
+
+        <p id="supp-compat-note" class="hidden text-[var(--warning)] leading-snug"></p>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-cutaway"
+            type="button"
+            aria-pressed="true"
+            class="px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer transition"
+          >
+            Cutaway X-Ray
+          </button>
+          <button
+            id="btn-schlieren"
+            type="button"
+            aria-pressed="false"
+            class="px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer transition"
+          >
+            Schlieren Optics
+          </button>
+        </div>
+
+        <div id="wipe-panel" class="space-y-2 pt-1.5 border-t border-[var(--card-border)]">
+          <div id="wipe-medium-group" class="grid grid-cols-2 rounded border border-[var(--border)] overflow-hidden">
+            <button type="button" data-wet="dry" class="px-2 py-1 text-center cursor-pointer transition">Dry Wipes</button>
+            <button type="button" data-wet="wet" class="px-2 py-1 text-center border-l border-[var(--border)] cursor-pointer transition">Wet Wipes (Ablative)</button>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[var(--muted-foreground)]">Wipe Integrity</span>
+            <div class="flex items-center gap-2">
+              <span id="wipe-pct" class="font-mono tabular-nums text-[var(--foreground)]">100%</span>
+              <button
+                id="btn-replace-wipes"
+                type="button"
+                class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
+              >
+                Replace Wipes
+              </button>
+            </div>
+          </div>
+          <progress id="wipe-bar" max="100" value="100" aria-label="Wipe Integrity" class="w-full h-2 block meter-bar meter-ok"></progress>
+          <div id="wet-meter-wrap" class="hidden space-y-1 pt-0.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[var(--muted-foreground)]">Ablative Coolant</span>
+              <div class="flex items-center gap-2">
+                <span id="wet-pct" class="font-mono tabular-nums text-[var(--foreground)]">100%</span>
+                <button
+                  id="btn-rewet"
+                  type="button"
+                  class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
+                >
+                  Re-Wet
+                </button>
+              </div>
+            </div>
+            <progress id="wet-bar" max="100" value="100" aria-label="Ablative Coolant" class="w-full h-1.5 block meter-bar meter-wet"></progress>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card B: Ammunition & Ballistics -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2.5 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-medium text-[var(--foreground)]">Ammunition &amp; Ballistics</span>
+          <span id="caliber-badge" class="font-mono text-[var(--muted-foreground)]">5.56x45mm</span>
+        </div>
+
+        <div id="ammo-mode-group" class="grid grid-cols-2 rounded border border-[var(--border)] overflow-hidden">
+          <button type="button" data-ammo="super" class="px-2 py-1.5 text-center cursor-pointer transition">Supersonic</button>
+          <button type="button" data-ammo="sub" class="px-2 py-1.5 text-center border-l border-[var(--border)] cursor-pointer transition">Subsonic</button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[var(--muted-foreground)]">Range Scale</span>
+          <div id="range-scale-group" class="inline-flex rounded border border-[var(--border)] overflow-hidden">
+            <button type="button" data-range="5" class="px-2 py-1 font-mono cursor-pointer transition">5m (Close)</button>
+            <button type="button" data-range="50" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">50m (1:1)</button>
+            <button type="button" data-range="300" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">300m (5x V)</button>
+          </div>
+        </div>
+
+        <div id="shotgun-payload-wrap" class="hidden space-y-1">
+          <span class="text-[var(--muted-foreground)]">12-Gauge Payload</span>
+          <div id="payload-group" class="grid grid-cols-2 rounded border border-[var(--border)] overflow-hidden">
+            <button type="button" data-payload="buckshot" class="px-2 py-1 text-center cursor-pointer transition">00 Buckshot (9)</button>
+            <button type="button" data-payload="slug" class="px-2 py-1 text-center border-l border-[var(--border)] cursor-pointer transition">1oz Rifled Slug</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-1 border-t border-[var(--card-border)] font-mono tabular-nums">
+          <div class="flex items-center justify-between">
+            <span class="text-[var(--muted-foreground)]">Velocity</span>
+            <span id="telem-vel">910 m/s</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-[var(--muted-foreground)]">Mach</span>
+            <span id="telem-mach">M 2.65</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-[var(--muted-foreground)]">Energy</span>
+            <span id="telem-energy">1656 J</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-[var(--muted-foreground)]">Shock Cone</span>
+            <span id="telem-cone">22.1&#176;</span>
+          </div>
+          <div class="col-span-2 flex items-center justify-between pt-0.5 border-t border-[var(--card-border)]">
+            <span id="telem-drop-label" class="text-[var(--muted-foreground)]">Drop @ 50m</span>
+            <span id="telem-drop">1.6 cm</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card C: Audio & Session -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2.5 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-medium text-[var(--foreground)]">Audio &amp; Session</span>
+          <button
+            id="btn-reset"
+            type="button"
+            class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
+          >
+            Reset Session
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-mute"
+            type="button"
+            aria-pressed="false"
+            class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer shrink-0"
+          >
+            Mute
+          </button>
+          <label for="vol-slider" class="sr-only">Master volume</label>
+          <input
+            id="vol-slider"
+            type="range"
+            min="0"
+            max="100"
+            value="78"
+            class="flex-1 min-w-0 accent-[var(--primary)] cursor-pointer"
+          />
+          <span id="vol-readout" class="font-mono tabular-nums text-[var(--muted-foreground)] w-9 text-right shrink-0">78%</span>
+        </div>
+
+        <p id="physics-status" class="text-[var(--muted-foreground)] leading-snug min-h-[2.25rem]"></p>
+
+        <div class="pt-1 border-t border-[var(--card-border)] text-[var(--muted-foreground)] flex flex-wrap gap-x-3 gap-y-1 font-mono">
+          <span>[Space] Fire</span>
+          <span>[S] Slow-Mo</span>
+          <span>[X] Cutaway</span>
+          <span>[G] Schlieren</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

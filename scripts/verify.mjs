@@ -1,0 +1,421 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert';
+import { fileURLToPath } from 'node:url';
+import { initBallisticsLab } from '../src/simulator.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+const distDir = path.join(rootDir, 'dist');
+
+// ============================================================
+// 1. Production Build, Headers, Security & Wrangler Checks
+// ============================================================
+const requiredDistFiles = ['index.html', '_headers', '404.html', '404.css', 'favicon.svg'];
+for (const rel of requiredDistFiles) {
+  assert(fs.existsSync(path.join(distDir, rel)), `Missing dist/${rel}`);
+}
+
+const assetsDir = path.join(distDir, 'assets');
+assert(fs.existsSync(assetsDir), 'Missing dist/assets directory');
+const assetFiles = fs.readdirSync(assetsDir);
+const jsBundles = assetFiles.filter((f) => f.endsWith('.js'));
+const cssBundles = assetFiles.filter((f) => f.endsWith('.css'));
+assert(jsBundles.length >= 1, 'Expected at least 1 hashed JS bundle in dist/assets');
+assert(cssBundles.length >= 1, 'Expected at least 1 hashed CSS bundle in dist/assets');
+
+const distHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+const srcHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+const notFoundHtml = fs.readFileSync(path.join(distDir, '404.html'), 'utf8');
+const simSrc = fs.readFileSync(path.join(rootDir, 'src', 'simulator.js'), 'utf8');
+const mainSrc = fs.readFileSync(path.join(rootDir, 'src', 'main.js'), 'utf8');
+const headersTxt = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');
+
+// Zero external runtime CDN URLs
+const bannedCdns = ['gstatic.com', 'cdn.jsdelivr', 'unpkg.com'];
+for (const cdn of bannedCdns) {
+  assert(!distHtml.includes(cdn), `Unexpected CDN reference (${cdn}) in dist/index.html`);
+  for (const jf of jsBundles) {
+    const content = fs.readFileSync(path.join(assetsDir, jf), 'utf8');
+    assert(!content.includes(cdn), `Unexpected CDN reference (${cdn}) in dist/assets/${jf}`);
+  }
+}
+
+// Zero inline <script>, zero inline style="", zero sub-12px classes, zero unsafe DOM sinks
+for (const [label, htmlTxt] of [['index.html', srcHtml], ['dist/index.html', distHtml], ['404.html', notFoundHtml]]) {
+  const scriptTags = [...htmlTxt.matchAll(/<script\b([^>]*)>/gi)];
+  for (const tag of scriptTags) {
+    assert(/\bsrc=/i.test(tag[1]), `Inline <script> prohibited by strict CSP in ${label}`);
+  }
+  assert(!/\sstyle\s*=/i.test(htmlTxt), `Inline style attribute prohibited by strict CSP in ${label}`);
+}
+
+const unsafeSinks = ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'new Function'];
+for (const sink of unsafeSinks) {
+  for (const [name, txt] of [['src/simulator.js', simSrc], ['src/main.js', mainSrc], ['index.html', srcHtml], ['dist/index.html', distHtml]]) {
+    assert(!txt.includes(sink), `Unsafe sink "${sink}" found in ${name}`);
+  }
+}
+assert(!/text-\[(?:[0-9]|1[01])px\]/.test(srcHtml), 'Found sub-12px Tailwind text-[...] class');
+
+// Strict security headers verification
+assert(headersTxt.includes("default-src 'self'"), 'CSP missing default-src self');
+assert(headersTxt.includes("script-src 'self'"), 'CSP missing script-src self');
+assert(headersTxt.includes("style-src 'self'"), 'CSP missing style-src self');
+assert(headersTxt.includes("frame-ancestors 'none'"), 'CSP missing frame-ancestors none');
+assert(!headersTxt.includes('unsafe-inline') && !headersTxt.includes('unsafe-eval'), 'CSP must not allow unsafe-inline or unsafe-eval');
+assert(headersTxt.includes('X-Content-Type-Options: nosniff'), 'Missing X-Content-Type-Options: nosniff');
+assert(headersTxt.includes('X-Frame-Options: DENY'), 'Missing X-Frame-Options: DENY');
+assert(headersTxt.includes('Referrer-Policy: no-referrer'), 'Missing Referrer-Policy');
+assert(headersTxt.includes('Permissions-Policy:'), 'Missing Permissions-Policy');
+
+// Compiled CSS includes dynamic utility classes & custom theme variables
+const compiledCss = cssBundles.map((f) => fs.readFileSync(path.join(assetsDir, f), 'utf8')).join('\n');
+for (const needle of ['animate-pulse', 'opacity-40', 'cursor-not-allowed', '--primary', '--card', 'meter-bar']) {
+  assert(compiledCss.includes(needle), `Compiled CSS missing "${needle}"`);
+}
+
+// Validate wrangler.jsonc
+const wranglerRaw = fs.readFileSync(path.join(rootDir, 'wrangler.jsonc'), 'utf8');
+const wranglerCfg = JSON.parse(wranglerRaw);
+assert(wranglerCfg.compatibility_date, 'wrangler.jsonc missing compatibility_date');
+assert.strictEqual(wranglerCfg.assets?.directory, './dist');
+assert(Array.isArray(wranglerCfg.routes) && wranglerCfg.routes.some((r) => r.pattern === 'ballistics.mooshieblob.com' && r.custom_domain === true));
+assert.strictEqual(wranglerCfg.observability?.enabled, true, 'Observability logs must be enabled');
+assert.strictEqual(wranglerCfg.observability?.traces?.enabled, true, 'Observability traces must be enabled');
+
+// ============================================================
+// 2. Functional Simulator Verification (ES Module)
+// ============================================================
+const currentCtxHolder = { ctx: null };
+function makeTrackedContext() {
+  const fills = [];
+  const texts = [];
+  let currentPath = [];
+  const gradient = { addColorStop: () => {} };
+  const checkNums = (args, name) => {
+    for (const a of args) {
+      if (typeof a === 'number' && !Number.isFinite(a)) {
+        throw new Error(`Non-finite canvas arg in ${name}: ${a}`);
+      }
+    }
+  };
+  let saveDepth = 0;
+  const ctx = {
+    fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '12px monospace',
+    textAlign: 'left', textBaseline: 'top', globalAlpha: 1, lineCap: 'butt', lineJoin: 'miter',
+    shadowColor: 'transparent', shadowBlur: 0,
+    save: () => { saveDepth++; },
+    restore: () => { saveDepth--; if (saveDepth < 0) throw new Error('restore without save'); },
+    setTransform: (...a) => checkNums(a, 'setTransform'),
+    translate: (...a) => checkNums(a, 'translate'),
+    rotate: (...a) => checkNums(a, 'rotate'),
+    scale: (...a) => checkNums(a, 'scale'),
+    beginPath: () => { currentPath = []; },
+    closePath: () => {},
+    moveTo: (x, y) => { checkNums([x, y], 'moveTo'); currentPath.push([x, y]); },
+    lineTo: (x, y) => { checkNums([x, y], 'lineTo'); currentPath.push([x, y]); },
+    arc: (...a) => { checkNums(a, 'arc'); if (a[2] < 0) throw new Error('Negative arc radius: ' + a[2]); },
+    arcTo: (...a) => checkNums(a, 'arcTo'),
+    ellipse: (...a) => { checkNums(a, 'ellipse'); if (a[2] < 0 || a[3] < 0) throw new Error('Negative ellipse radius'); },
+    rect: (x, y, w, h) => { checkNums([x, y, w, h], 'rect'); currentPath.push([x, y], [x + w, y + h]); },
+    roundRect: (...a) => checkNums(a, 'roundRect'),
+    quadraticCurveTo: (cx, cy, x, y) => { checkNums([cx, cy, x, y], 'quadraticCurveTo'); currentPath.push([cx, cy], [x, y]); },
+    bezierCurveTo: (...a) => checkNums(a, 'bezierCurveTo'),
+    fill: () => { fills.push({ style: ctx.fillStyle, pts: [...currentPath] }); },
+    stroke: () => {},
+    clip: () => {},
+    fillRect: (x, y, w, h) => { checkNums([x, y, w, h], 'fillRect'); fills.push({ style: ctx.fillStyle, pts: [[x, y], [x + w, y + h]] }); },
+    strokeRect: (...a) => checkNums(a, 'strokeRect'),
+    clearRect: (...a) => checkNums(a, 'clearRect'),
+    setLineDash: () => {},
+    fillText: (txt, x, y) => { checkNums([x, y], 'fillText'); texts.push(txt); },
+    strokeText: (txt, x, y) => checkNums([x, y], 'strokeText'),
+    measureText: (txt) => ({ width: String(txt || '').length * 7 }),
+    createLinearGradient: (...a) => { checkNums(a, 'createLinearGradient'); return gradient; },
+    createRadialGradient: (...a) => { checkNums(a, 'createRadialGradient'); return gradient; },
+    _getDepth: () => saveDepth, _resetDepth: () => { saveDepth = 0; },
+    _fills: fills, _texts: texts,
+    _clearLog: () => { fills.length = 0; texts.length = 0; }
+  };
+  currentCtxHolder.ctx = ctx;
+  return ctx;
+}
+
+class ClassListMock {
+  constructor() { this.set = new Set(); }
+  add(...n) { n.forEach((x) => this.set.add(x)); }
+  remove(...n) { n.forEach((x) => this.set.delete(x)); }
+  toggle(n, f) { if (f === undefined) { if (this.set.has(n)) { this.set.delete(n); return false; } this.set.add(n); return true; } if (f) this.set.add(n); else this.set.delete(n); return f; }
+  contains(n) { return this.set.has(n); }
+}
+
+class ElementMock {
+  constructor(id, tagName = 'div', attrs = {}) {
+    this.id = id; this.tagName = tagName.toUpperCase(); this.attrs = { ...attrs };
+    this.classList = new ClassListMock(); this.children = []; this.listeners = {};
+    this.value = attrs.value !== undefined ? attrs.value : '';
+    this.textContent = ''; this.title = ''; this.disabled = false;
+    this.width = 760; this.height = 360; this._ctx = makeTrackedContext();
+  }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+  appendChild(el) { this.children.push(el); el.parentNode = this; return el; }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  dispatchEvent(ev) { ev.target = ev.target || this; ev.preventDefault = ev.preventDefault || (() => {}); for (const fn of (this.listeners[ev.type] || [])) fn(ev); }
+  click() { this.dispatchEvent({ type: 'click', button: 0 }); }
+  focus() {}
+  closest(sel) { const m = sel.match(/^button\[(.+)\]$/); return (m && this.tagName === 'BUTTON' && this.getAttribute(m[1]) !== null) ? this : null; }
+  querySelectorAll(sel) { return sel === 'button' ? this.children.filter((c) => c.tagName === 'BUTTON') : []; }
+  getBoundingClientRect() { return { width: this.width, height: this.height, top: 0, left: 0 }; }
+  getContext() { return this._ctx; }
+}
+
+const elementsById = {
+  'weapon-select': new ElementMock('weapon-select', 'select'),
+  'btn-fire': new ElementMock('btn-fire', 'button'),
+  'fire-dot': new ElementMock('fire-dot', 'span'),
+  'btn-single': new ElementMock('btn-single', 'button'),
+  'btn-burst': new ElementMock('btn-burst', 'button'),
+  'btn-auto': new ElementMock('btn-auto', 'button'),
+  'rpm-slider': new ElementMock('rpm-slider', 'input', { value: '562' }),
+  'rpm-input': new ElementMock('rpm-input', 'input', { value: '800' }),
+  'timescale-group': new ElementMock('timescale-group', 'div'),
+  'sim-canvas': new ElementMock('sim-canvas', 'canvas'),
+  'supp-db-badge': new ElementMock('supp-db-badge', 'span'),
+  'supp-mode-group': new ElementMock('supp-mode-group', 'div'),
+  'supp-compat-note': new ElementMock('supp-compat-note', 'p'),
+  'btn-cutaway': new ElementMock('btn-cutaway', 'button'),
+  'btn-schlieren': new ElementMock('btn-schlieren', 'button'),
+  'xray-panel': new ElementMock('xray-panel', 'div'),
+  'xray-canvas': new ElementMock('xray-canvas', 'canvas'),
+  'xray-action-badge': new ElementMock('xray-action-badge', 'span'),
+  'xray-cycle-readout': new ElementMock('xray-cycle-readout', 'span'),
+  'btn-xray-toggle': new ElementMock('btn-xray-toggle', 'button'),
+  'wipe-panel': new ElementMock('wipe-panel', 'div'),
+  'wipe-medium-group': new ElementMock('wipe-medium-group', 'div'),
+  'wipe-pct': new ElementMock('wipe-pct', 'span'),
+  'wipe-bar': new ElementMock('wipe-bar', 'progress', { value: 100 }),
+  'btn-replace-wipes': new ElementMock('btn-replace-wipes', 'button'),
+  'wet-meter-wrap': new ElementMock('wet-meter-wrap', 'div'),
+  'wet-pct': new ElementMock('wet-pct', 'span'),
+  'wet-bar': new ElementMock('wet-bar', 'progress', { value: 100 }),
+  'btn-rewet': new ElementMock('btn-rewet', 'button'),
+  'caliber-badge': new ElementMock('caliber-badge', 'span'),
+  'ammo-mode-group': new ElementMock('ammo-mode-group', 'div'),
+  'range-scale-group': new ElementMock('range-scale-group', 'div'),
+  'shotgun-payload-wrap': new ElementMock('shotgun-payload-wrap', 'div'),
+  'payload-group': new ElementMock('payload-group', 'div'),
+  'telem-vel': new ElementMock('telem-vel', 'span'),
+  'telem-mach': new ElementMock('telem-mach', 'span'),
+  'telem-energy': new ElementMock('telem-energy', 'span'),
+  'telem-cone': new ElementMock('telem-cone', 'span'),
+  'telem-drop-label': new ElementMock('telem-drop-label', 'span'),
+  'telem-drop': new ElementMock('telem-drop', 'span'),
+  'btn-reset': new ElementMock('btn-reset', 'button'),
+  'btn-mute': new ElementMock('btn-mute', 'button'),
+  'vol-slider': new ElementMock('vol-slider', 'input', { value: '78' }),
+  'vol-readout': new ElementMock('vol-readout', 'span'),
+  'physics-status': new ElementMock('physics-status', 'p')
+};
+
+for (const s of [1, 0.5, 0.25, 0.1, 0.05, 0.01, 0.002]) elementsById['timescale-group'].appendChild(new ElementMock('', 'button', { 'data-scale': s }));
+for (const m of ['none', 'baffles', 'baffles_wipes']) elementsById['supp-mode-group'].appendChild(new ElementMock('', 'button', { 'data-supp': m }));
+for (const w of ['dry', 'wet']) elementsById['wipe-medium-group'].appendChild(new ElementMock('', 'button', { 'data-wet': w }));
+for (const a of ['super', 'sub']) elementsById['ammo-mode-group'].appendChild(new ElementMock('', 'button', { 'data-ammo': a }));
+for (const r of [5, 50, 300]) elementsById['range-scale-group'].appendChild(new ElementMock('', 'button', { 'data-range': r }));
+for (const p of ['buckshot', 'slug']) elementsById['payload-group'].appendChild(new ElementMock('', 'button', { 'data-payload': p }));
+
+let simRealSec = 10.0;
+let nextTimerId = 1;
+const activeIntervals = new Map();
+const winListeners = {};
+let isLightTheme = false;
+
+const makeAudioParam = (v = 0) => ({ value: v, setValueAtTime: () => {}, linearRampToValueAtTime: () => {}, exponentialRampToValueAtTime: () => {}, setTargetAtTime: () => {}, cancelScheduledValues: () => {} });
+class MockAudioContext {
+  constructor() { this.sampleRate = 48000; this.state = 'running'; this.destination = { connect: () => {} }; }
+  get currentTime() { return simRealSec; }
+  resume() { return Promise.resolve(); }
+  createGain() { return { gain: makeAudioParam(1), connect: () => {}, disconnect: () => {} }; }
+  createBiquadFilter() { return { type: 'lowpass', frequency: makeAudioParam(1000), Q: makeAudioParam(1), gain: makeAudioParam(0), connect: () => {} }; }
+  createDynamicsCompressor() { return { threshold: makeAudioParam(-14), knee: makeAudioParam(12), ratio: makeAudioParam(8), attack: makeAudioParam(0.002), release: makeAudioParam(0.05), connect: () => {} }; }
+  createWaveShaper() { return { curve: null, oversample: '4x', connect: () => {} }; }
+  createAnalyser() { return { fftSize: 256, getFloatTimeDomainData: (arr) => arr.fill(0), connect: () => {} }; }
+  createOscillator() { return { type: 'sine', frequency: makeAudioParam(440), connect: () => {}, start: () => {}, stop: () => {}, disconnect: () => {} }; }
+  createBuffer(ch, len, sr) { const c = Array.from({ length: ch }, () => new Float32Array(len)); return { numberOfChannels: ch, length: len, sampleRate: sr, getChannelData: (i) => c[i] }; }
+  createBufferSource() { return { buffer: null, playbackRate: makeAudioParam(1), connect: () => {}, start: () => {}, stop: () => {}, disconnect: () => {} }; }
+}
+
+globalThis.window = {
+  devicePixelRatio: 1, AudioContext: MockAudioContext,
+  addEventListener: (t, fn) => { (winListeners[t] ||= []).push(fn); },
+  dispatchEvent: (ev) => { for (const fn of (winListeners[ev.type] || [])) fn(ev); },
+  setInterval: (fn, ms) => { const id = nextTimerId++; activeIntervals.set(id, { fn, intervalSec: ms / 1000, nextFire: simRealSec + ms / 1000 }); return id; },
+  clearInterval: (id) => { activeIntervals.delete(id); },
+  requestAnimationFrame: () => 1
+};
+globalThis.document = {
+  documentElement: {
+    classList: { contains: (c) => (c === 'light' ? isLightTheme : false) },
+    style: { getPropertyValue: () => '' }
+  },
+  activeElement: null, hidden: false,
+  getElementById: (id) => elementsById[id] || null,
+  createElement: (tag) => new ElementMock('', tag),
+  addEventListener: () => {}
+};
+globalThis.performance = { now: () => simRealSec * 1000 };
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+globalThis.ResizeObserver = function () { this.observe = () => {}; };
+globalThis.MutationObserver = function () { this.observe = () => {}; };
+
+let LAB = null;
+initBallisticsLab((api) => { LAB = api; });
+assert(LAB, 'Expected initBallisticsLab test handle');
+
+const shotLog = [];
+const origTrigger = LAB.audio.triggerShot.bind(LAB.audio);
+LAB.audio.triggerShot = function (timeSec, params, ...rest) {
+  shotLog.push({
+    time: timeSec,
+    simOffset: LAB.state.simClockSec + (timeSec - simRealSec) * LAB.state.timeScale
+  });
+  return origTrigger(timeSec, params, ...rest);
+};
+
+const clackLog = [];
+const origClack = LAB.audio._triggerMetallicClack.bind(LAB.audio);
+LAB.audio._triggerMetallicClack = function (ctx, tStart, peak, freqA, freqB, durSec, ...rest) {
+  clackLog.push({ tStart, peak, freqA, freqB, durSec });
+  return origClack(ctx, tStart, peak, freqA, freqB, durSec, ...rest);
+};
+
+function advanceReal(durSec, stepSec = 0.005) {
+  const steps = Math.max(1, Math.round(durSec / stepSec));
+  for (let i = 0; i < steps; i++) {
+    simRealSec += stepSec;
+    LAB.syncSimClock();
+    for (const [, rec] of [...activeIntervals.entries()]) {
+      if (simRealSec + 1e-9 >= rec.nextFire) {
+        rec.nextFire += rec.intervalSec;
+        rec.fn();
+      }
+    }
+    LAB.visualizer.step(simRealSec * 1000);
+    LAB.xrayRenderer.draw(elementsById['xray-cycle-readout']);
+  }
+}
+
+function resetWeapon(wId) {
+  LAB.stopAllFiring();
+  shotLog.length = 0;
+  clackLog.length = 0;
+  simRealSec += 2.0;
+  LAB.state.lastClockRealSec = null;
+  LAB.syncSimClock();
+  LAB.selectWeapon(wId);
+  LAB.state.timeScale = 1;
+  LAB.state.suppressorMode = 'none';
+  LAB.state.ammoMode = 'super';
+  LAB.setRpm(LAB.WEAPONS[wId].defaultRpm);
+  LAB.syncAllUi();
+}
+
+// AN-94 600 RPM auto vs 1800 RPM 2-Rd + spam guard + 4 action clacks
+resetWeapon('an94');
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerdown', button: 0 });
+advanceReal(0.35, 0.005);
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerup' });
+assert.strictEqual(shotLog.length, 4);
+assert(Math.abs((shotLog[1].time - shotLog[0].time) * 1000 - 100.0) < 0.5);
+
+resetWeapon('an94');
+for (let k = 0; k < 20; k++) {
+  elementsById['btn-burst'].click();
+  advanceReal(0.015, 0.005);
+}
+assert(shotLog.length >= 4 && shotLog.length % 2 === 0);
+assert(Math.abs((shotLog[1].time - shotLog[0].time) * 1000 - 33.333) < 0.5);
+assert((shotLog[2].time - shotLog[1].time) * 1000 >= 99.5);
+assert.strictEqual(clackLog.length, shotLog.length * 2);
+
+// G11 460 RPM auto vs 2100 RPM 3-Rd + 6 clacks + zero brass
+resetWeapon('g11');
+elementsById['btn-burst'].click();
+advanceReal(0.16, 0.005);
+assert.strictEqual(shotLog.length, 3);
+assert.strictEqual(clackLog.length, 6);
+assert(Math.abs((shotLog[1].time - shotLog[0].time) * 1000 - 28.571) < 0.5);
+assert(Math.abs((shotLog[2].time - shotLog[1].time) * 1000 - 28.571) < 0.5);
+assert(Math.abs((LAB.state.nextReadySimSec - shotLog[2].simOffset) * 1000 - 130.435) < 0.5);
+assert.strictEqual(LAB.WEAPONS.g11.isCaseless, true);
+assert.strictEqual(LAB.WEAPONS.g11.ejectStyle, 'none');
+
+// Nagant M1895 recessed bullet geometry
+const nCtx = makeTrackedContext();
+isLightTheme = false;
+const palDark = LAB.getThemePalette();
+nCtx._clearLog();
+LAB.xrayRenderer._drawCartridge(nCtx, 100, 120, 40, 4.4, 'nagant', palDark, 'live');
+const maxBrass = Math.max(...nCtx._fills.filter((f) => f.style === palDark.brass).flatMap((f) => f.pts.map((p) => p[0])));
+const maxCopper = Math.max(...nCtx._fills.filter((f) => f.style === palDark.copper).flatMap((f) => f.pts.map((p) => p[0])));
+assert((maxBrass - maxCopper) / 40 >= 0.15, 'Nagant bullet must sit recessed inside brass mouth');
+
+// DSP anti-clipping limiter check
+const curve = LAB.buildSoftLimiterCurve();
+let clippedSamples = 0;
+let maxCurve = 0;
+for (let i = 0; i < curve.length; i++) {
+  if (Math.abs(curve[i]) > 1.0) clippedSamples++;
+  maxCurve = Math.max(maxCurve, Math.abs(curve[i]));
+}
+assert.strictEqual(clippedSamples, 0);
+assert(maxCurve <= 0.892);
+
+// All 40 weapons across Dark & Light themes
+const allIds = Object.keys(LAB.WEAPONS);
+assert.strictEqual(allIds.length, 40);
+let renderPasses = 0;
+for (const lightFlag of [false, true]) {
+  isLightTheme = lightFlag;
+  LAB.visualizer.refreshTheme();
+  LAB.xrayRenderer.refreshTheme();
+  for (const id of allIds) {
+    const w = LAB.WEAPONS[id];
+    for (const pFrac of [0, 0.25, 0.75]) {
+      const fakeSt = {
+        weapon: w, rpm: w.defaultRpm, timeScale: 1,
+        suppressorMode: w.canSuppress ? 'baffles' : 'none',
+        cutawayEnabled: true, schlierenEnabled: false,
+        wipeIntegrity: 90, wipeWetMode: 'dry', wetFluid: 100,
+        ammoMode: w.integralSuppressor ? 'sub' : 'super', shotgunPayload: 'buckshot', rangeMeters: 50,
+        simClockSec: 1.0 + pFrac * (60 / w.defaultRpm), lastShotSimSec: 1.0,
+        nextReadySimSec: 1.0 + (60 / w.defaultRpm), cycleDurSim: 60 / w.defaultRpm,
+        cycleEvents: [], isFiring: pFrac > 0
+      };
+      elementsById['xray-canvas']._ctx._resetDepth();
+      LAB.xrayRenderer.getState = () => fakeSt;
+      LAB.xrayRenderer.draw(elementsById['xray-cycle-readout']);
+      assert.strictEqual(elementsById['xray-canvas']._ctx._getDepth(), 0);
+
+      elementsById['sim-canvas']._ctx._resetDepth();
+      LAB.visualizer.getState = () => fakeSt;
+      LAB.visualizer._advancePhysics(0.005, 0.005, fakeSt);
+      LAB.visualizer.draw(0.005);
+      assert.strictEqual(elementsById['sim-canvas']._ctx._getDepth(), 0);
+      renderPasses++;
+    }
+  }
+}
+
+console.log(JSON.stringify({
+  status: 'PASS',
+  jsBundles,
+  cssBundles,
+  weaponsCount: allIds.length,
+  renderPasses,
+  clippedSamples,
+  limiterMaxLinear: +maxCurve.toFixed(5)
+}, null, 2));

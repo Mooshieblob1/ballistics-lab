@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@source "../index.html";
+@source "./";
+
+:root {
+  color-scheme: dark;
+  --background: #0b0f17;
+  --foreground: #e2e8f0;
+  --card: #111827;
+  --card-border: #1f2937;
+  --border: #2a3446;
+  --secondary: #1e293b;
+  --muted-foreground: #94a3b8;
+  --primary: #38bdf8;
+  --primary-foreground: #082f49;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --error: #ef4444;
+  --accent: #f59e0b;
+}
+
+:root.light {
+  color-scheme: light;
+  --background: #f1f5f9;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-border: #e2e8f0;
+  --border: #cbd5e1;
+  --secondary: #e2e8f0;
+  --muted-foreground: #475569;
+  --primary: #0284c7;
+  --primary-foreground: #ffffff;
+  --success: #16a34a;
+  --warning: #d97706;
+  --error: #dc2626;
+  --accent: #d97706;
+}
+
+progress.meter-bar {
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 9999px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  background-color: var(--background);
+}
+
+progress.meter-bar::-webkit-progress-bar {
+  background-color: var(--background);
+  border-radius: 9999px;
+}
+
+progress.meter-bar::-webkit-progress-value {
+  border-radius: 9999px;
+  transition: width 150ms ease, background-color 150ms ease;
+}
+
+progress.meter-bar::-moz-progress-bar {
+  border-radius: 9999px;
+  transition: background-color 150ms ease;
+}
+
+progress.meter-ok::-webkit-progress-value,
+progress.meter-ok::-moz-progress-bar {
+  background-color: var(--success);
+}
+
+progress.meter-warn::-webkit-progress-value,
+progress.meter-warn::-moz-progress-bar {
+  background-color: var(--warning);
+}
+
+progress.meter-bad::-webkit-progress-value,
+progress.meter-bad::-moz-progress-bar {
+  background-color: var(--error);
+}
+
+progress.meter-wet::-webkit-progress-value,
+progress.meter-wet::-moz-progress-bar {
+  background-color: var(--primary);
+}
