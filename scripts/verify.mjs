@@ -926,6 +926,58 @@ for (const [wid, ammoId, pred] of [
   assert.strictEqual(elementsById['sim-canvas']._ctx._getDepth(), 0);
 }
 
+// Degraded 0% dry wipes must be louder than dedicated Baffles-only (fresh wipes quieter, wet coolant preserves cooling)
+for (const wid of ['g19', 'm4a1', 'm1911', 'welrod']) {
+  const w = LAB.WEAPONS[wid];
+  const ammoId = w.ammoTypes[0].id;
+  const freshDry = LAB.computeSuppressionMetrics(w, 'baffles_wipes', 100, 'dry', 0, ammoId);
+  const baffles = LAB.computeSuppressionMetrics(w, 'baffles', 100, 'dry', 0, ammoId);
+  const deadDry = LAB.computeSuppressionMetrics(w, 'baffles_wipes', 0, 'dry', 0, ammoId);
+  const deadWet = LAB.computeSuppressionMetrics(w, 'baffles_wipes', 0, 'wet', 100, ammoId);
+  const deadWetEmpty = LAB.computeSuppressionMetrics(w, 'baffles_wipes', 0, 'wet', 0, ammoId);
+
+  assert(freshDry.dbReduction > baffles.dbReduction, `Expected 100% dry wipes quieter than baffles on ${wid}`);
+  assert(freshDry.blastAtten < baffles.blastAtten);
+  assert(freshDry.gasEscape < baffles.gasEscape);
+
+  assert(deadDry.dbReduction < baffles.dbReduction, `Expected 0% dry wipes louder than baffles on ${wid}`);
+  assert(deadDry.blastAtten > baffles.blastAtten);
+  assert(deadDry.gasEscape > baffles.gasEscape);
+
+  assert(deadWet.dbReduction > baffles.dbReduction, `Expected wet 0% wipes with coolant quieter than dry baffles on ${wid}`);
+  assert(deadWet.blastAtten < baffles.blastAtten);
+  assert.strictEqual(deadWetEmpty.dbReduction, deadDry.dbReduction);
+  assert.strictEqual(deadWetEmpty.blastAtten, deadDry.blastAtten);
+  assert.strictEqual(deadWetEmpty.gasEscape, deadDry.gasEscape);
+
+  const apFresh = LAB.computeShotAudioParams(w, 'baffles_wipes', 100, 'sub', 60, 1, 0, 'dry', 0, { ammoTypeId: ammoId, acousticRpm: 60 });
+  const apBafflesWarm = LAB.computeShotAudioParams(w, 'baffles', 100, 'sub', 60, 1, 0, 'dry', 0, { ammoTypeId: ammoId, acousticRpm: 60 });
+  const apDeadWarm = LAB.computeShotAudioParams(w, 'baffles_wipes', 0, 'sub', 60, 1, 0, 'dry', 0, { ammoTypeId: ammoId, acousticRpm: 60 });
+  const apBafflesCold = LAB.computeShotAudioParams(w, 'baffles', 100, 'sub', 60, 1, 1, 'dry', 0, { ammoTypeId: ammoId, acousticRpm: 60 });
+  const apDeadCold = LAB.computeShotAudioParams(w, 'baffles_wipes', 0, 'sub', 60, 1, 1, 'dry', 0, { ammoTypeId: ammoId, acousticRpm: 60 });
+
+  assert(apFresh.thumpPeak < apBafflesWarm.thumpPeak);
+  assert(apFresh.muzzleSnapPeak < apBafflesWarm.muzzleSnapPeak);
+
+  assert(apDeadWarm.thumpPeak > apBafflesWarm.thumpPeak, `Expected 0% dry thumpPeak louder than baffles on ${wid}`);
+  assert(apDeadWarm.tailPeak > apBafflesWarm.tailPeak, `Expected 0% dry tailPeak louder than baffles on ${wid}`);
+  assert(apDeadWarm.bleedPeak > apBafflesWarm.bleedPeak, `Expected 0% dry bleedPeak louder than baffles on ${wid}`);
+  assert(apDeadWarm.muzzleSnapPeak > apBafflesWarm.muzzleSnapPeak, `Expected 0% dry snap louder than baffles on ${wid}`);
+  assert(apDeadWarm.muzzleSnapStartHz > apBafflesWarm.muzzleSnapStartHz, `Expected 0% dry snap brighter than baffles on ${wid}`);
+  assert(apDeadCold.frpBoost > apBafflesCold.frpBoost, `Expected 0% dry FRP louder than baffles on ${wid}`);
+}
+
+resetWeapon('g19');
+LAB.state.suppressorMode = 'baffles_wipes';
+LAB.state.wipeWetMode = 'dry';
+LAB.state.ammoMode = 'sub';
+LAB.state.wipeIntegrity = 0;
+LAB.syncAllUi();
+assert(
+  elementsById['physics-status'].textContent.includes('louder than Baffles-only'),
+  `Expected physics-status to note 0% dry wipes are louder than Baffles-only, got: ${elementsById['physics-status'].textContent}`
+);
+
 LAB.state.preferredAmmoMode = 'super';
 LAB.selectWeapon('m4a1');
 

@@ -1312,9 +1312,11 @@ export function initBallisticsLab(exposeForTest) {
     }
     const w = clampWipeIntegrity(wipeIntegrity) / 100;
     const isWelrod = weapon.canStyle === 'welrod';
-    const baseAtten = isWelrod ? (0.19 - 0.135 * w) : (0.24 - 0.15 * w);
-    const baseDb = isWelrod ? (20 + 11 * w) : (16 + 9 * w);
-    const baseGas = isWelrod ? (0.22 - 0.18 * w) : (0.28 - 0.22 * w);
+    // Wiped cans trade baffle count/length for front wipe disks: fresh wipes beat full baffles,
+    // but fully degraded (0%) dry wipes are louder than a same-length dedicated baffle stack.
+    const baseAtten = isWelrod ? (0.25 - 0.195 * w) : (0.31 - 0.22 * w);
+    const baseDb = isWelrod ? (16 + 15 * w) : (12 + 13 * w);
+    const baseGas = isWelrod ? (0.29 - 0.25 * w) : (0.36 - 0.30 * w);
     return {
       mode: 'baffles_wipes',
       blastAtten: baseAtten * (1 - 0.40 * wetFrac),
@@ -1521,8 +1523,10 @@ export function initBallisticsLab(exposeForTest) {
       : (weapon.canStyle === 'pistol' || weapon.canStyle === 'smg' || weapon.canStyle === 'welrod' ? 0.88 : weapon.isShotgun ? 0.84 : 0.74);
     const o2 = Math.min(1, Math.max(0, Number(canOxygen) || 0));
     const effectiveO2 = o2 * (1 - (supp.frpQuench || 0));
+    const wipeSeal = supp.mode === 'baffles_wipes' ? (clampWipeIntegrity(wipeIntegrity) / 100) : 0;
+    const frpModeScale = supp.mode === 'baffles_wipes' ? (1.08 - 0.43 * wipeSeal) : 1.0;
     const frpBoost = isSuppressed
-      ? (1.0 + 0.55 * effectiveO2 * (supp.mode === 'baffles_wipes' ? 0.65 : 1.0))
+      ? (1.0 + 0.55 * effectiveO2 * frpModeScale)
       : 1.0;
 
     // 1. Supersonic Sonic Boom / Ballistic Crack (N-Wave shock + broadband air-rip tail; supersonic ONLY)
@@ -1538,11 +1542,13 @@ export function initBallisticsLab(exposeForTest) {
     // 2. Muzzle Uncorking Blast Transient + Chamber Thump (fires on BOTH supersonic & subsonic!)
     const wipeLeak = 1 - clampWipeIntegrity(wipeIntegrity) / 100;
     const wetDamp = 1 - 0.34 * (supp.wetFrac || 0);
-    const suppSnapBase = supp.mode === 'baffles' ? 0.30 : ((weapon.canStyle === 'welrod' ? 0.11 : 0.15) + 0.15 * wipeLeak);
+    const suppSnapBase = supp.mode === 'baffles'
+      ? 0.30
+      : ((weapon.canStyle === 'welrod' ? 0.11 + 0.25 * wipeLeak : 0.15 + 0.22 * wipeLeak));
     const muzzleSnapPeak = isSuppressed
       ? Math.max(0.012, suppSnapBase * frpBoost * wetDamp * Math.min(1.1, Math.pow(effectiveGas * subChargeFactor, 0.72)) * scale.crackScale)
       : Math.max(0.02, 0.82 * Math.min(1.15, Math.pow(effectiveGas * subChargeFactor, 0.72)) * scale.crackScale);
-    const muzzleSnapStartHz = (isSuppressed ? (supp.mode === 'baffles' ? 2300 : 1650) * frpBoost : 6200) * pitchFactor;
+    const muzzleSnapStartHz = (isSuppressed ? (supp.mode === 'baffles' ? 2300 : (1650 + 950 * wipeLeak)) * frpBoost : 6200) * pitchFactor;
     const muzzleSnapEndHz = (isSuppressed ? 340 : 480) * pitchFactor;
     const muzzleSnapDur = Math.max(0.018, (isSuppressed ? 0.026 : 0.044) * (0.55 + 0.45 * scale.tailScale));
 
@@ -10538,8 +10544,10 @@ export function initBallisticsLab(exposeForTest) {
           physicsStatus.textContent = 'Wet ablative wipes (' + Math.round(state.wetFluid) + '% coolant, -' + supp.dbReduction + ' dB): steam flash cooling & ultra-quiet pneumatic pop' + frpNote + '.';
         } else if (state.wipeIntegrity >= 55) {
           physicsStatus.textContent = 'Subsonic + fresh dry wipes: sharp pneumatic pop + mechanical cycle (-' + supp.dbReduction + ' dB)' + frpNote + '.';
+        } else if (state.wipeIntegrity >= 30) {
+          physicsStatus.textContent = 'Dry wipes eroded (' + pct + '%): pop & gas leakage rising toward Baffles-only level (-' + supp.dbReduction + ' dB)' + frpNote + '. Replace wipes to restore seal.';
         } else {
-          physicsStatus.textContent = 'Dry wipes eroded (' + pct + '%): pop & gas leakage rising toward baffle baseline' + frpNote + '. Replace wipes to restore seal.';
+          physicsStatus.textContent = 'Dry wipes blown out (' + pct + '%): fewer baffles than a dedicated baffle can (-' + supp.dbReduction + ' dB, louder than Baffles-only)' + frpNote + '. Replace wipes to restore seal.';
         }
       } else {
         physicsStatus.textContent = 'Subsonic + baffles: pneumatic pop + cycle (-' + supp.dbReduction + ' dB)' + frpNote + '.';
