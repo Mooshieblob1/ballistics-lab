@@ -155,8 +155,10 @@ export function initBallisticsLab(exposeForTest) {
       name: 'M1911A1 (.45)',
       caliber: '.45 ACP',
       defaultRpm: 450,
-      super: { vel: 360, massG: 12.0 },
+      super: { vel: 255, massG: 14.9 },
       sub: { vel: 255, massG: 14.9 },
+      subsonicOnly: true,
+      subsonicReason: 'Standard .45 ACP 230gr ball is inherently subsonic (< 343 m/s)',
       canSuppress: true,
       allowWipes: true,
       isShotgun: false,
@@ -197,8 +199,10 @@ export function initBallisticsLab(exposeForTest) {
       name: 'KRISS Vector',
       caliber: '.45 ACP',
       defaultRpm: 1200,
-      super: { vel: 370, massG: 12.0 },
+      super: { vel: 265, massG: 14.9 },
       sub: { vel: 265, massG: 14.9 },
+      subsonicOnly: true,
+      subsonicReason: 'Standard .45 ACP 230gr ball is inherently subsonic (< 343 m/s)',
       canSuppress: true,
       allowWipes: true,
       isShotgun: false,
@@ -396,8 +400,10 @@ export function initBallisticsLab(exposeForTest) {
       actionType: 'bolt_action_pistol',
       actionLabel: 'Locked Bolt-Action Integral Can',
       defaultRpm: 30,
-      super: { vel: 360, massG: 4.0 },
+      super: { vel: 235, massG: 4.7 },
       sub: { vel: 235, massG: 4.7 },
+      subsonicOnly: true,
+      subsonicReason: '.32 ACP through the ported Welrod barrel is inherently subsonic',
       canSuppress: true,
       allowWipes: true,
       integralSuppressor: true,
@@ -594,8 +600,10 @@ export function initBallisticsLab(exposeForTest) {
       name: 'Walther PPK',
       caliber: '.380 ACP',
       defaultRpm: 360,
-      super: { vel: 315, massG: 6.2 },
-      sub: { vel: 270, massG: 6.8 },
+      super: { vel: 295, massG: 6.2 },
+      sub: { vel: 295, massG: 6.2 },
+      subsonicOnly: true,
+      subsonicReason: '.380 ACP from a compact pistol barrel is inherently subsonic',
       canSuppress: true,
       allowWipes: true,
       isShotgun: false,
@@ -615,8 +623,10 @@ export function initBallisticsLab(exposeForTest) {
       name: 'Ruger Mark IV',
       caliber: '.22 LR',
       defaultRpm: 420,
-      super: { vel: 325, massG: 2.6 },
-      sub: { vel: 295, massG: 2.9 },
+      super: { vel: 315, massG: 2.6 },
+      sub: { vel: 315, massG: 2.6 },
+      subsonicOnly: true,
+      subsonicReason: 'Standard .22 LR from a pistol barrel is inherently subsonic',
       canSuppress: true,
       allowWipes: true,
       isShotgun: false,
@@ -661,7 +671,9 @@ export function initBallisticsLab(exposeForTest) {
       caliber: '7.62x38mmR',
       defaultRpm: 150,
       super: { vel: 278, massG: 6.9 },
-      sub: { vel: 245, massG: 7.5 },
+      sub: { vel: 278, massG: 6.9 },
+      subsonicOnly: true,
+      subsonicReason: '7.62x38mmR service load is inherently subsonic (< 343 m/s)',
       canSuppress: true,
       allowWipes: true,
       isRevolver: true,
@@ -684,7 +696,9 @@ export function initBallisticsLab(exposeForTest) {
       caliber: '.45 ACP',
       defaultRpm: 700,
       super: { vel: 285, massG: 14.9 },
-      sub: { vel: 255, massG: 14.9 },
+      sub: { vel: 285, massG: 14.9 },
+      subsonicOnly: true,
+      subsonicReason: 'Standard .45 ACP 230gr ball is inherently subsonic (< 343 m/s)',
       canSuppress: true,
       allowWipes: true,
       isShotgun: false,
@@ -1042,6 +1056,17 @@ export function initBallisticsLab(exposeForTest) {
     return mode;
   }
 
+  function isInherentlySubsonic(weapon) {
+    if (!weapon || !weapon.super) return false;
+    return Boolean(weapon.subsonicOnly) || (Number(weapon.super.vel) <= SPEED_OF_SOUND);
+  }
+
+  function resolveAmmoMode(weapon, requestedMode) {
+    const mode = AMMO_MODES.indexOf(requestedMode) >= 0 ? requestedMode : 'super';
+    if (isInherentlySubsonic(weapon)) return 'sub';
+    return mode;
+  }
+
   function computeSuppressionMetrics(weapon, requestedMode, wipeIntegrity, wipeWetMode, wetFluid) {
     const mode = resolveSuppressorMode(weapon, requestedMode);
     const wetMode = WET_MODES.indexOf(wipeWetMode) >= 0 ? wipeWetMode : 'dry';
@@ -1121,7 +1146,7 @@ export function initBallisticsLab(exposeForTest) {
   }
 
   function computeBallistics(weapon, ammoMode, shotgunPayload, rangeMeters) {
-    const mode = AMMO_MODES.indexOf(ammoMode) >= 0 ? ammoMode : 'super';
+    const mode = resolveAmmoMode(weapon, ammoMode);
     const spec = mode === 'sub' ? weapon.sub : weapon.super;
     const velMs = spec.vel;
     let massG = spec.massG;
@@ -9429,6 +9454,7 @@ export function initBallisticsLab(exposeForTest) {
     wetFluid: 100,
     canOxygen: 1.0,
     ammoMode: 'super',
+    preferredAmmoMode: 'super',
     shotgunPayload: 'buckshot',
     rangeMeters: 50,
     isHoldFiring: false,
@@ -9484,6 +9510,7 @@ export function initBallisticsLab(exposeForTest) {
 
   const caliberBadge = document.getElementById('caliber-badge');
   const ammoModeGroup = document.getElementById('ammo-mode-group');
+  const ammoCompatNote = document.getElementById('ammo-compat-note');
   const rangeScaleGroup = document.getElementById('range-scale-group');
   const shotgunPayloadWrap = document.getElementById('shotgun-payload-wrap');
   const payloadGroup = document.getElementById('payload-group');
@@ -9584,15 +9611,16 @@ export function initBallisticsLab(exposeForTest) {
         'text-[var(--foreground)]',
         'text-[var(--muted-foreground)]',
         'opacity-40',
-        'cursor-not-allowed'
+        'cursor-not-allowed',
+        'cursor-pointer'
       );
 
       if (isDisabled) {
         btn.classList.add('bg-[var(--background)]', 'text-[var(--muted-foreground)]', 'opacity-40', 'cursor-not-allowed');
       } else if (isActive) {
-        btn.classList.add('bg-[var(--primary)]', 'text-[var(--primary-foreground)]');
+        btn.classList.add('bg-[var(--primary)]', 'text-[var(--primary-foreground)]', 'cursor-pointer');
       } else {
-        btn.classList.add('bg-[var(--background)]', 'text-[var(--foreground)]');
+        btn.classList.add('bg-[var(--background)]', 'text-[var(--foreground)]', 'cursor-pointer');
       }
     }
   }
@@ -9617,6 +9645,7 @@ export function initBallisticsLab(exposeForTest) {
   function syncAllUi() {
     const weapon = WEAPONS[state.weaponId];
     state.suppressorMode = resolveSuppressorMode(weapon, state.suppressorMode);
+    state.ammoMode = resolveAmmoMode(weapon, state.ammoMode);
     const supp = computeSuppressionMetrics(weapon, state.suppressorMode, state.wipeIntegrity, state.wipeWetMode, state.wetFluid);
     const ball = computeBallistics(weapon, state.ammoMode, state.shotgunPayload, state.rangeMeters);
 
@@ -9706,7 +9735,18 @@ export function initBallisticsLab(exposeForTest) {
 
     // Ballistics & Ammunition
     caliberBadge.textContent = weapon.caliber;
-    styleSegmentGroup(ammoModeGroup, 'data-ammo', state.ammoMode);
+    const subsonicLocked = isInherentlySubsonic(weapon);
+    styleSegmentGroup(ammoModeGroup, 'data-ammo', state.ammoMode, function (mode) {
+      return subsonicLocked && mode === 'super';
+    });
+    if (ammoCompatNote) {
+      if (subsonicLocked) {
+        ammoCompatNote.textContent = weapon.subsonicReason || (weapon.caliber + ' is inherently subsonic (< 343 m/s).');
+        ammoCompatNote.classList.remove('hidden');
+      } else {
+        ammoCompatNote.classList.add('hidden');
+      }
+    }
     styleSegmentGroup(rangeScaleGroup, 'data-range', state.rangeMeters);
     shotgunPayloadWrap.classList.toggle('hidden', !weapon.isShotgun);
     if (weapon.isShotgun) {
@@ -9796,8 +9836,8 @@ export function initBallisticsLab(exposeForTest) {
     const w = WEAPONS[id];
     if (w.integralSuppressor) {
       state.suppressorMode = 'baffles_wipes';
-      state.ammoMode = 'sub';
     }
+    state.ammoMode = resolveAmmoMode(w, state.preferredAmmoMode);
     weaponSelect.value = id;
     setRpm(w.defaultRpm);
     syncAllUi();
@@ -9860,7 +9900,8 @@ export function initBallisticsLab(exposeForTest) {
       const leadReal = Math.max(0, shotTime - now);
       const shotSimSec = state.simClockSec + leadReal * state.timeScale;
       const suppMode = resolveSuppressorMode(weapon, state.suppressorMode);
-      const ball = computeBallistics(weapon, state.ammoMode, state.shotgunPayload);
+      const shotAmmoMode = resolveAmmoMode(weapon, state.ammoMode);
+      const ball = computeBallistics(weapon, shotAmmoMode, state.shotgunPayload);
       const shotIntegrity = state.wipeIntegrity;
       const shotWetMode = state.wipeWetMode;
       const shotWetFluid = state.wetFluid;
@@ -9874,7 +9915,7 @@ export function initBallisticsLab(exposeForTest) {
         wipeWetMode: shotWetMode,
         wetFluid: shotWetFluid,
         canOxygen: shotOxygen,
-        ammoMode: state.ammoMode,
+        ammoMode: shotAmmoMode,
         effectiveRpm: shotEffRpm,
         acousticRpm: shotAcousticRpm,
         timeScale: state.timeScale,
@@ -9892,7 +9933,7 @@ export function initBallisticsLab(exposeForTest) {
         wipeWetMode: shotWetMode,
         wetFluid: shotWetFluid,
         canOxygen: shotOxygen,
-        ammoMode: state.ammoMode,
+        ammoMode: shotAmmoMode,
         shotgunPayload: state.shotgunPayload,
         rangeMeters: state.rangeMeters,
         rpm: shotAudioRpm,
@@ -10143,10 +10184,15 @@ export function initBallisticsLab(exposeForTest) {
 
   ammoModeGroup.addEventListener('click', function (e) {
     const btn = e.target.closest('button[data-ammo]');
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
     const mode = btn.getAttribute('data-ammo');
     if (AMMO_MODES.indexOf(mode) < 0) return;
-    state.ammoMode = mode;
+    const weapon = WEAPONS[state.weaponId];
+    const resolved = resolveAmmoMode(weapon, mode);
+    state.ammoMode = resolved;
+    if (!isInherentlySubsonic(weapon)) {
+      state.preferredAmmoMode = resolved;
+    }
     syncAllUi();
   });
 
@@ -10279,7 +10325,7 @@ export function initBallisticsLab(exposeForTest) {
     exposeForTest({
       WEAPONS, WEAPON_GROUPS, TIME_SCALES, RANGE_SCALES, SUPPRESSOR_MODES,
       LIMITER_CEILING, DRIVE_HEADROOM, LIMITER_CURVE_SIZE,
-      getThemePalette, buildSoftLimiterCurve, resolveSuppressorMode,
+      getThemePalette, buildSoftLimiterCurve, resolveSuppressorMode, isInherentlySubsonic, resolveAmmoMode,
       computeSuppressionMetrics, computeBallistics, computeRateScaling, computeAcousticRpm, computeShotAudioParams,
       computeCycleReadiness, computeBurstStepRpm, resolveActiveCycle, computeFloatingCarriageFrac,
       ActionXrayRenderer, BallisticsVisualizer, BallisticsAudioEngine,
