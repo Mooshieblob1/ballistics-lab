@@ -210,6 +210,7 @@ const elementsById = {
   'btn-rewet': new ElementMock('btn-rewet', 'button'),
   'caliber-badge': new ElementMock('caliber-badge', 'span'),
   'ammo-mode-group': new ElementMock('ammo-mode-group', 'div'),
+  'ammo-compat-note': new ElementMock('ammo-compat-note', 'p'),
   'range-scale-group': new ElementMock('range-scale-group', 'div'),
   'shotgun-payload-wrap': new ElementMock('shotgun-payload-wrap', 'div'),
   'payload-group': new ElementMock('payload-group', 'div'),
@@ -615,6 +616,83 @@ coldAudio.ensureStarted();
 assert.strictEqual(coldAudio.consumeStartLeadSec(), 0.030, 'Resuming suspended AudioContext must schedule 30ms lead-in');
 assert.strictEqual(LAB.audio.busCompressor.threshold.value, -10);
 assert.strictEqual(LAB.audio.busCompressor.ratio.value, 4.5);
+
+// ============================================================
+// 5. Inherently Subsonic Weapons Lock Out Supersonic Toggle
+// ============================================================
+assert(distHtml.includes('id="ammo-compat-note"'), 'dist/index.html missing #ammo-compat-note');
+const expectedSubsonicOnly = new Set([
+  'm1911', 'vector', 'thompson_m1a1', 'welrod', 'ppk', 'ruger_mk4', 'nagant_m1895'
+]);
+const ammoBtns = elementsById['ammo-mode-group'].querySelectorAll('button');
+const superBtn = ammoBtns.find((b) => b.getAttribute('data-ammo') === 'super');
+const subBtn = ammoBtns.find((b) => b.getAttribute('data-ammo') === 'sub');
+assert(superBtn && subBtn, 'Missing super/sub buttons in ammo-mode-group');
+
+LAB.state.preferredAmmoMode = 'super';
+let subsonicLockedCount = 0;
+let supersonicCapableCount = 0;
+for (const id of allIds) {
+  const w = LAB.WEAPONS[id];
+  LAB.selectWeapon(id);
+  if (expectedSubsonicOnly.has(id)) {
+    subsonicLockedCount++;
+    assert.strictEqual(LAB.isInherentlySubsonic(w), true, `Expected ${id} to be inherently subsonic`);
+    assert(w.super.vel <= 343 && w.sub.vel <= 343, `Expected ${id} velocities <= 343 m/s`);
+    assert.strictEqual(LAB.state.ammoMode, 'sub', `Expected ${id} forced to subsonic ammoMode`);
+    assert.strictEqual(superBtn.disabled, true, `Supersonic button must be disabled on ${id}`);
+    assert.strictEqual(superBtn.getAttribute('aria-pressed'), 'false');
+    assert.strictEqual(superBtn.classList.contains('opacity-40'), true);
+    assert.strictEqual(superBtn.classList.contains('cursor-not-allowed'), true);
+    assert.strictEqual(superBtn.classList.contains('cursor-pointer'), false);
+    assert.strictEqual(subBtn.disabled, false);
+    assert.strictEqual(subBtn.getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(elementsById['ammo-compat-note'].classList.contains('hidden'), false, `Expected compat note visible on ${id}`);
+    assert(elementsById['ammo-compat-note'].textContent.length > 0);
+
+    // Attempting to click disabled Supersonic button must remain Subsonic
+    elementsById['ammo-mode-group'].dispatchEvent({ type: 'click', target: superBtn });
+    assert.strictEqual(LAB.state.ammoMode, 'sub');
+
+    const ball = LAB.computeBallistics(w, 'super', 'buckshot', 50);
+    assert.strictEqual(ball.ammoMode, 'sub');
+    assert.strictEqual(ball.isSupersonic, false);
+    const ap = LAB.computeShotAudioParams(w, 'none', 100, 'super', 60, 1, 1, 'dry', 100, null);
+    assert.strictEqual(ap.nWavePeak, 0, `Subsonic-only ${id} must have zero supersonic N-wave crack`);
+  } else {
+    supersonicCapableCount++;
+    assert.strictEqual(LAB.isInherentlySubsonic(w), false, `Expected ${id} to allow supersonic`);
+    assert(w.super.vel > 343, `Expected supersonic ${id} super.vel > 343 m/s`);
+    assert.strictEqual(superBtn.disabled, false, `Supersonic button must be enabled on ${id}`);
+    assert.strictEqual(superBtn.classList.contains('cursor-pointer'), true);
+    assert.strictEqual(subBtn.disabled, false);
+    assert.strictEqual(elementsById['ammo-compat-note'].classList.contains('hidden'), true, `Expected compat note hidden on ${id}`);
+  }
+}
+assert.strictEqual(subsonicLockedCount, 7);
+assert.strictEqual(supersonicCapableCount, 33);
+
+// Preference preservation across subsonic-only weapons
+LAB.state.preferredAmmoMode = 'super';
+LAB.selectWeapon('m4a1');
+assert.strictEqual(LAB.state.ammoMode, 'super');
+LAB.selectWeapon('m1911');
+assert.strictEqual(LAB.state.ammoMode, 'sub');
+assert.strictEqual(superBtn.disabled, true);
+LAB.selectWeapon('ak47');
+assert.strictEqual(LAB.state.ammoMode, 'super');
+assert.strictEqual(superBtn.disabled, false);
+
+// Explicit subsonic preference stays active across weapon switches
+elementsById['ammo-mode-group'].dispatchEvent({ type: 'click', target: subBtn });
+assert.strictEqual(LAB.state.ammoMode, 'sub');
+assert.strictEqual(LAB.state.preferredAmmoMode, 'sub');
+LAB.selectWeapon('ppk');
+assert.strictEqual(LAB.state.ammoMode, 'sub');
+LAB.selectWeapon('m4a1');
+assert.strictEqual(LAB.state.ammoMode, 'sub');
+LAB.state.preferredAmmoMode = 'super';
+LAB.selectWeapon('m4a1');
 
 console.log(JSON.stringify({
   status: 'PASS',
