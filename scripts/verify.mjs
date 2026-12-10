@@ -239,7 +239,17 @@ const activeIntervals = new Map();
 const winListeners = {};
 let isLightTheme = false;
 
-const makeAudioParam = (v = 0) => ({ value: v, setValueAtTime: () => {}, linearRampToValueAtTime: () => {}, exponentialRampToValueAtTime: () => {}, setTargetAtTime: () => {}, cancelScheduledValues: () => {} });
+const makeAudioParam = (v = 0) => {
+  const p = {
+    value: v,
+    setValueAtTime: (val) => { p.value = val; },
+    linearRampToValueAtTime: () => {},
+    exponentialRampToValueAtTime: () => {},
+    setTargetAtTime: (val) => { p.value = val; },
+    cancelScheduledValues: () => {}
+  };
+  return p;
+};
 class MockAudioContext {
   constructor() { this.sampleRate = 48000; this.state = 'running'; this.destination = { connect: () => {} }; }
   get currentTime() { return simRealSec; }
@@ -286,7 +296,9 @@ const origTrigger = LAB.audio.triggerShot.bind(LAB.audio);
 LAB.audio.triggerShot = function (timeSec, params, ...rest) {
   shotLog.push({
     time: timeSec,
-    simOffset: LAB.state.simClockSec + (timeSec - simRealSec) * LAB.state.timeScale
+    simOffset: LAB.state.simClockSec + (timeSec - simRealSec) * LAB.state.timeScale,
+    effectiveRpm: params.effectiveRpm,
+    acousticRpm: params.acousticRpm
   });
   return origTrigger(timeSec, params, ...rest);
 };
@@ -512,6 +524,97 @@ LAB.visualizer.getState = origVisGetState;
 LAB.xrayRenderer.width = 760;
 LAB.xrayRenderer.height = 275;
 LAB.xrayRenderer.getState = origXrayGetState;
+
+// ============================================================
+// 4. Single-Shot, Tap & Sustained Full-Auto Loudness Scaling
+// ============================================================
+// All 40 weapons at singleFloor <= 60 RPM achieve zero rate attenuation
+for (const w of Object.values(LAB.WEAPONS)) {
+  const singleFloor = LAB.computeAcousticRpm(Infinity, w.defaultRpm, 1, false);
+  assert(singleFloor <= 60, `Expected singleFloor <= 60 on ${w.id}, got ${singleFloor}`);
+  const sc = LAB.computeRateScaling(singleFloor, w.tailDur);
+  assert.strictEqual(sc.overlap, 1, `Expected overlap=1 at singleFloor on ${w.id}`);
+  assert.strictEqual(sc.crackScale, 1, `Expected crackScale=1 at singleFloor on ${w.id}`);
+  assert.strictEqual(sc.bodyScaleGain, 1, `Expected bodyScaleGain=1 at singleFloor on ${w.id}`);
+  assert.strictEqual(sc.tailScale, 1, `Expected tailScale=1 at singleFloor on ${w.id}`);
+  assert.strictEqual(sc.lowMudDb, 0, `Expected lowMudDb=0 at singleFloor on ${w.id}`);
+}
+
+// Idle setRpm must not pre-attenuate lowMudFilter
+resetWeapon('m134');
+assert.strictEqual(LAB.audio.lowMudFilter.gain.value, 0, 'Idle lowMudFilter must sit at 0 dB');
+
+// Single click gives full 0 dB loudness (acousticRpm=60) on high-RPM weapons
+for (const wid of ['m4a1', 'g19', 'mg42', 'm134']) {
+  resetWeapon(wid);
+  elementsById['btn-single'].click();
+  assert.strictEqual(shotLog.length, 1, `Single click should schedule 1 shot on ${wid}`);
+  assert.strictEqual(shotLog[0].acousticRpm, 60, `Single shot on ${wid} must use acousticRpm=60`);
+  const apSingle = LAB.computeShotAudioParams(
+    LAB.WEAPONS[wid], 'none', 100, 'super', shotLog[0].effectiveRpm, 1, 1, 'dry', 100,
+    { acousticRpm: shotLog[0].acousticRpm }
+  );
+  assert.strictEqual(apSingle.scale.crackScale, 1);
+  assert.strictEqual(apSingle.scale.bodyScaleGain, 1);
+  assert.strictEqual(apSingle.scale.tailScale, 1);
+  if (!LAB.WEAPONS[wid].isRotary) {
+    assert(apSingle.mechFwdPeak > 0, `Single shot on ${wid} should retain two-phase mech clack`);
+  }
+  advanceReal(0.05, 0.005);
+  assert.strictEqual(LAB.audio.lowMudFilter.gain.value, 0, `lowMudFilter should be 0 dB after single shot on ${wid}`);
+}
+
+// Quick tap of Hold to Fire gives exact same full loudness as Single
+resetWeapon('m4a1');
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerdown', button: 0 });
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerup' });
+assert.strictEqual(shotLog.length, 1, 'Single Hold-to-Fire tap must fire 1 shot');
+assert.strictEqual(shotLog[0].acousticRpm, 60, 'Single tap must match Single button loudness (acousticRpm=60)');
+assert.strictEqual(LAB.audio.lowMudFilter.gain.value, 0, 'lowMudFilter must return to 0 dB after tap release');
+
+// Moderate manual clicking on Single (250 ms apart = 240 RPM) stays at full loudness (acousticRpm=60)
+resetWeapon('m4a1');
+for (let c = 0; c < 3; c++) {
+  elementsById['btn-single'].click();
+  advanceReal(0.25, 0.005);
+}
+assert.strictEqual(shotLog.length, 3);
+for (let c = 0; c < 3; c++) {
+  assert.strictEqual(shotLog[c].acousticRpm, 60, `Moderate manual Single tap #${c + 1} must remain unattenuated`);
+}
+
+// Sustained full-auto ramps smoothly from Shot 0 (60) -> Shot 1 (blend) -> Shot 2+ (cyclic)
+resetWeapon('m4a1');
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerdown', button: 0 });
+advanceReal(0.25, 0.005);
+assert(shotLog.length >= 4, 'Expected at least 4 shots in 0.25s full-auto M4A1 burst');
+assert.strictEqual(shotLog[0].acousticRpm, 60);
+assert(Math.abs(shotLog[1].acousticRpm - (60 + (800 - 60) * 0.55)) < 1, `Expected intermediate Shot 1 ramp on M4A1, got ${shotLog[1].acousticRpm}`);
+assert(Math.abs(shotLog[2].acousticRpm - 800) < 0.01, `Expected Shot 2 acousticRpm ~800 on M4A1, got ${shotLog[2].acousticRpm}`);
+assert(LAB.audio.lowMudFilter.gain.value < 0, 'Sustained full-auto should engage lowMudFilter');
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerup' });
+assert.strictEqual(LAB.audio.lowMudFilter.gain.value, 0, 'Releasing trigger must reset lowMudFilter back to 0 dB');
+
+resetWeapon('m134');
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerdown', button: 0 });
+advanceReal(0.08, 0.005);
+assert(shotLog.length >= 4, 'Expected at least 4 shots in 0.08s M134 burst');
+assert.strictEqual(shotLog[0].acousticRpm, 60);
+assert(shotLog[1].acousticRpm > 1000 && shotLog[1].acousticRpm < 3000, `Expected smooth Shot 1 ramp on M134, got ${shotLog[1].acousticRpm}`);
+assert(Math.abs(shotLog[2].acousticRpm - 3000) < 0.01, `Expected Shot 2 acousticRpm ~3000 on M134, got ${shotLog[2].acousticRpm}`);
+elementsById['btn-fire'].dispatchEvent({ type: 'pointerup' });
+
+// Cold-start AudioContext lead-in & compressor transient tuning check
+const coldAudio = new LAB.BallisticsAudioEngine();
+const freshCtx = coldAudio.ensureStarted();
+assert(freshCtx);
+assert.strictEqual(coldAudio.consumeStartLeadSec(), 0.030, 'Cold AudioContext must schedule 30ms lead-in');
+assert.strictEqual(coldAudio.consumeStartLeadSec(), 0.004, 'Warm AudioContext should use 4ms lookahead');
+freshCtx.state = 'suspended';
+coldAudio.ensureStarted();
+assert.strictEqual(coldAudio.consumeStartLeadSec(), 0.030, 'Resuming suspended AudioContext must schedule 30ms lead-in');
+assert.strictEqual(LAB.audio.busCompressor.threshold.value, -10);
+assert.strictEqual(LAB.audio.busCompressor.ratio.value, 4.5);
 
 console.log(JSON.stringify({
   status: 'PASS',

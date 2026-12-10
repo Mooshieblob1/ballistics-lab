@@ -1164,7 +1164,7 @@ export function initBallisticsLab(exposeForTest) {
     const crackScale = 1 / Math.pow(overlap, 0.45);
     const bodyScaleGain = 1 / Math.pow(overlap, 0.62);
     const mechScale = Math.max(0, 1 - Math.max(0, (rpm - 900) / 1500));
-    const lowMudDb = -5.5 * rateNorm;
+    const lowMudDb = rateNorm === 0 ? 0 : -5.5 * rateNorm;
     return {
       dt: dt,
       rateNorm: rateNorm,
@@ -1179,6 +1179,23 @@ export function initBallisticsLab(exposeForTest) {
     };
   }
 
+  function computeAcousticRpm(gapReal, nominalEffRpm, shotStreak, isSingleClick) {
+    const nom = Math.max(0.1, Math.min(MAX_RPM, Number(nominalEffRpm) || 800));
+    const singleFloor = Math.min(nom, 60);
+    if (!Number.isFinite(gapReal) || gapReal >= 0.45 || shotStreak <= 1) {
+      return singleFloor;
+    }
+    const actualRpm = Math.min(nom, 60 / Math.max(0.005, gapReal));
+    if (isSingleClick && actualRpm <= 300) {
+      return singleFloor;
+    }
+    if (actualRpm <= singleFloor) {
+      return singleFloor;
+    }
+    const streakBlend = shotStreak === 2 ? 0.55 : 1.0;
+    return singleFloor + (actualRpm - singleFloor) * streakBlend;
+  }
+
   function computeShotAudioParams(weapon, suppressorMode, wipeIntegrity, ammoMode, effectiveRpm, timeScale, canOxygen, wipeWetMode, wetFluid, burstOpts) {
     const supp = computeSuppressionMetrics(weapon, suppressorMode, wipeIntegrity, wipeWetMode, wetFluid);
     const ball = computeBallistics(weapon, ammoMode, 'buckshot');
@@ -1186,7 +1203,10 @@ export function initBallisticsLab(exposeForTest) {
     const baseTail = isSuppressed
       ? Math.max(0.065, weapon.tailDur * (0.34 + 0.22 * (supp.blastAtten / 0.24)))
       : weapon.tailDur;
-    const scale = computeRateScaling(effectiveRpm, baseTail);
+    const acousticRpm = (burstOpts && Number.isFinite(burstOpts.acousticRpm) && burstOpts.acousticRpm > 0)
+      ? burstOpts.acousticRpm
+      : effectiveRpm;
+    const scale = computeRateScaling(acousticRpm, baseTail);
     const ts = Math.max(0.002, Number(timeScale) || 1);
     const pitchFactor = ts >= 1 ? 1.0 : Math.max(0.55, 1.0 - 0.14 * Math.log10(1 / ts));
 
@@ -1258,7 +1278,7 @@ export function initBallisticsLab(exposeForTest) {
                 effMechCrack
             )
           : 0);
-    const mechFwdPeak = hasAutoMech && (isHyper || effectiveRpm <= 1050) && effMechScale > 0.05
+    const mechFwdPeak = hasAutoMech && (isHyper || acousticRpm <= 1050) && effMechScale > 0.05
       ? mechRearPeak * (isFinalHyper ? 0.85 : 0.75)
       : 0;
     const boltCyclePeak = (weapon.hasManualBoltSound && effectiveRpm <= 120)
@@ -1278,6 +1298,7 @@ export function initBallisticsLab(exposeForTest) {
       supp: supp,
       ball: ball,
       scale: scale,
+      acousticRpm: acousticRpm,
       pitchFactor: pitchFactor,
       subChargeFactor: subChargeFactor,
       frpBoost: frpBoost,
@@ -1478,23 +1499,43 @@ export function initBallisticsLab(exposeForTest) {
       this.lastPeakDb = -Infinity;
       this.clipHoldTimer = 0;
       this.garandShotCounter = 0;
+      this._coldStartLeadPending = false;
     }
 
     ensureStarted() {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
 
+      let coldStart = false;
       if (!this.ctx) {
         this.ctx = new AudioCtx({ latencyHint: 'interactive' });
         this._buildMasterBus();
         this._buildNoiseBuffers();
         this._buildRotaryWhine();
+        coldStart = true;
       }
 
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(function () {});
+      if (this.ctx.state !== 'running') {
+        coldStart = true;
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(function () {});
+        }
+      } else if (this.ctx.currentTime < 0.04) {
+        coldStart = true;
+      }
+
+      if (coldStart) {
+        this._coldStartLeadPending = true;
       }
       return this.ctx;
+    }
+
+    consumeStartLeadSec() {
+      if (this._coldStartLeadPending) {
+        this._coldStartLeadPending = false;
+        return 0.030;
+      }
+      return 0.004;
     }
 
     _buildMasterBus() {
@@ -1513,11 +1554,11 @@ export function initBallisticsLab(exposeForTest) {
       this.lowMudFilter.gain.value = 0;
 
       this.busCompressor = ctx.createDynamicsCompressor();
-      this.busCompressor.threshold.value = -14;
-      this.busCompressor.knee.value = 12;
-      this.busCompressor.ratio.value = 8;
-      this.busCompressor.attack.value = 0.002;
-      this.busCompressor.release.value = 0.055;
+      this.busCompressor.threshold.value = -10;
+      this.busCompressor.knee.value = 10;
+      this.busCompressor.ratio.value = 4.5;
+      this.busCompressor.attack.value = 0.004;
+      this.busCompressor.release.value = 0.045;
 
       this.preLimitAtten = ctx.createGain();
       this.preLimitAtten.gain.value = 1 / DRIVE_HEADROOM;
@@ -1683,10 +1724,17 @@ export function initBallisticsLab(exposeForTest) {
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.012);
     }
 
-    updateRateFilter(effectiveRpm) {
+    updateRateFilter(acousticRpm, atTime) {
       if (!this.ctx || !this.lowMudFilter) return;
-      const rateNorm = Math.min(1, Math.max(0, (effectiveRpm - 300) / 3700));
-      this.lowMudFilter.gain.setTargetAtTime(-5.5 * rateNorm, this.ctx.currentTime, 0.025);
+      const now = Number.isFinite(atTime) ? Math.max(this.ctx.currentTime, atTime) : this.ctx.currentTime;
+      const rateNorm = Math.min(1, Math.max(0, ((Number(acousticRpm) || 0) - 300) / 3700));
+      const targetDb = -5.5 * rateNorm;
+      if (rateNorm === 0) {
+        this.lowMudFilter.gain.cancelScheduledValues(now);
+        this.lowMudFilter.gain.setTargetAtTime(0, now, 0.005);
+      } else {
+        this.lowMudFilter.gain.setTargetAtTime(targetDb, now, 0.015);
+      }
     }
 
     getActiveVoiceCount() {
@@ -1730,12 +1778,14 @@ export function initBallisticsLab(exposeForTest) {
       const ctx = this.ctx;
       const t0 = Math.max(when, ctx.currentTime + 0.001);
       const weapon = params.weapon;
-      const burstOpts = params.isHyperburst
+      const hasAcoustic = Number.isFinite(params.acousticRpm) && params.acousticRpm > 0;
+      const burstOpts = (params.isHyperburst || hasAcoustic)
         ? {
-            isHyperburst: true,
+            isHyperburst: Boolean(params.isHyperburst),
             burstStep: params.burstStep || 0,
             burstTotal: params.burstTotal || 0,
-            cycleDurReal: params.cycleDurReal || 0
+            cycleDurReal: params.cycleDurReal || 0,
+            acousticRpm: hasAcoustic ? params.acousticRpm : undefined
           }
         : null;
       const ap = computeShotAudioParams(
@@ -2046,8 +2096,11 @@ export function initBallisticsLab(exposeForTest) {
             trackEnd
           );
           if (ap.boltCyclePeak > 0) {
-            const tLift = tFire + Math.min(0.22, ap.scale.dt * 0.28);
-            const tLock = tFire + Math.min(0.46, ap.scale.dt * 0.62);
+            const cycleDt = (Number.isFinite(params.cycleDurReal) && params.cycleDurReal > 0)
+              ? params.cycleDurReal
+              : (60 / Math.max(0.1, Number(params.effectiveRpm) || 60));
+            const tLift = tFire + Math.min(0.22, cycleDt * 0.28);
+            const tLock = tFire + Math.min(0.46, cycleDt * 0.62);
             this._triggerMetallicClack(
               ctx,
               tLift,
@@ -2074,9 +2127,9 @@ export function initBallisticsLab(exposeForTest) {
         } else {
           const isHyper = Boolean(params.isHyperburst);
           const isFinalHyper = isHyper && (params.burstTotal || 0) > 1 && (params.burstStep || 0) >= (params.burstTotal || 0);
-          const mechDt = (isHyper && Number.isFinite(params.cycleDurReal) && params.cycleDurReal > 0)
+          const mechDt = (Number.isFinite(params.cycleDurReal) && params.cycleDurReal > 0)
             ? params.cycleDurReal
-            : ap.scale.dt;
+            : (60 / Math.max(0.1, Number(params.effectiveRpm) || 800));
           const baseA = (weapon.actionType === 'rotary_caseless'
             ? 3300
             : weapon.actionType === 'pulley_hyperburst'
@@ -9393,6 +9446,7 @@ export function initBallisticsLab(exposeForTest) {
     nextReadySimSec: -Infinity,
     cycleDurSim: 60 / 800,
     lastShotTime: -Infinity,
+    shotStreak: 0,
     nextShotTime: 0,
     schedulerTimerId: null
   };
@@ -9701,7 +9755,7 @@ export function initBallisticsLab(exposeForTest) {
     rpmInput.value = String(clamped);
     rpmSlider.value = String(rpmToSlider(clamped));
     const effRpm = clamped * state.timeScale;
-    audio.updateRateFilter(effRpm);
+    audio.updateRateFilter(isFiringActive() ? effRpm : 0);
 
     if (!preserveCycleDur && !state.isBurstMode && Number.isFinite(state.lastShotSimSec) && state.nextReadySimSec > state.simClockSec) {
       state.cycleDurSim = 60 / clamped;
@@ -9734,6 +9788,7 @@ export function initBallisticsLab(exposeForTest) {
     state.burstIndex = 0;
     state.cycleEvents.length = 0;
     state.lastShotTime = -Infinity;
+    state.shotStreak = 0;
     state.lastShotSimSec = -Infinity;
     state.nextReadySimSec = -Infinity;
     state.canOxygen = 1.0;
@@ -9790,6 +9845,18 @@ export function initBallisticsLab(exposeForTest) {
       const shotEffRpm = Math.max(0.1, shotAudioRpm * state.timeScale);
 
       const shotTime = state.nextShotTime;
+      const gapReal = Number.isFinite(state.lastShotTime) ? (shotTime - state.lastShotTime) : Infinity;
+      if (!Number.isFinite(gapReal) || gapReal >= 0.45) {
+        state.shotStreak = 1;
+      } else {
+        state.shotStreak = (state.shotStreak || 0) + 1;
+      }
+      const shotAcousticRpm = computeAcousticRpm(
+        gapReal,
+        shotEffRpm,
+        state.shotStreak,
+        !isContinuous && !isBurstShot
+      );
       const leadReal = Math.max(0, shotTime - now);
       const shotSimSec = state.simClockSec + leadReal * state.timeScale;
       const suppMode = resolveSuppressorMode(weapon, state.suppressorMode);
@@ -9799,7 +9866,7 @@ export function initBallisticsLab(exposeForTest) {
       const shotWetFluid = state.wetFluid;
       const shotOxygen = state.canOxygen;
 
-      audio.updateRateFilter(shotEffRpm);
+      audio.updateRateFilter(shotAcousticRpm, shotTime);
       audio.triggerShot(shotTime, {
         weapon: weapon,
         suppressorMode: suppMode,
@@ -9809,6 +9876,7 @@ export function initBallisticsLab(exposeForTest) {
         canOxygen: shotOxygen,
         ammoMode: state.ammoMode,
         effectiveRpm: shotEffRpm,
+        acousticRpm: shotAcousticRpm,
         timeScale: state.timeScale,
         isHyperburst: hasHyperburst,
         burstStep: stepNum,
@@ -9881,15 +9949,15 @@ export function initBallisticsLab(exposeForTest) {
     if (!ctx) return;
 
     syncSimClock();
-    const effRpm = Math.max(0.1, state.rpm * state.timeScale);
-    audio.updateRateFilter(effRpm);
     if (state.schedulerTimerId === null) {
-      state.nextShotTime = computeCycleReadiness(
+      const startLead = audio.consumeStartLeadSec();
+      const cr = computeCycleReadiness(
         state.simClockSec,
         state.nextReadySimSec,
         state.timeScale,
         ctx.currentTime
-      ).nextRealTime;
+      );
+      state.nextShotTime = Math.max(cr.nextRealTime, ctx.currentTime + startLead);
       runScheduler();
       if (isFiringActive()) {
         state.schedulerTimerId = window.setInterval(runScheduler, SCHEDULER_INTERVAL_MS);
@@ -9905,6 +9973,7 @@ export function initBallisticsLab(exposeForTest) {
       window.clearInterval(state.schedulerTimerId);
       state.schedulerTimerId = null;
     }
+    audio.updateRateFilter(0);
     syncAllUi();
   }
 
@@ -10129,6 +10198,7 @@ export function initBallisticsLab(exposeForTest) {
     state.burstIndex = 0;
     state.cycleEvents.length = 0;
     state.lastShotTime = -Infinity;
+    state.shotStreak = 0;
     state.lastShotSimSec = -Infinity;
     state.nextReadySimSec = -Infinity;
     state.wipeIntegrity = 100;
@@ -10210,7 +10280,7 @@ export function initBallisticsLab(exposeForTest) {
       WEAPONS, WEAPON_GROUPS, TIME_SCALES, RANGE_SCALES, SUPPRESSOR_MODES,
       LIMITER_CEILING, DRIVE_HEADROOM, LIMITER_CURVE_SIZE,
       getThemePalette, buildSoftLimiterCurve, resolveSuppressorMode,
-      computeSuppressionMetrics, computeBallistics, computeShotAudioParams,
+      computeSuppressionMetrics, computeBallistics, computeRateScaling, computeAcousticRpm, computeShotAudioParams,
       computeCycleReadiness, computeBurstStepRpm, resolveActiveCycle, computeFloatingCarriageFrac,
       ActionXrayRenderer, BallisticsVisualizer, BallisticsAudioEngine,
       state, audio, visualizer, xrayRenderer,
