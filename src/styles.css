@@ -79,3 +79,9 @@ progress.meter-wet::-webkit-progress-value,
 progress.meter-wet::-moz-progress-bar {
   background-color: var(--primary);
 }
+
+@media (max-width: 639px) {
+  #xray-panel.xray-stacked {
+    height: 390px;
+  }
+}

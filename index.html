@@ -25,13 +25,13 @@
           id="btn-theme"
           type="button"
           aria-pressed="false"
-          class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer transition"
+          class="px-2.5 py-1.5 sm:py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer transition"
         >Light Mode</button>
         <a
           href="https://github.com/Mooshieblob1/ballistics-lab"
           target="_blank"
           rel="noopener noreferrer"
-          class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition no-underline"
+          class="px-2.5 py-1.5 sm:py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition no-underline"
         >GitHub</a>
       </div>
     </header>
@@ -39,20 +39,20 @@
     <!-- Top Fire & Weapon Control Card -->
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2.5 min-w-0">
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <label class="flex items-center gap-1.5 text-[var(--muted-foreground)] min-w-0">
-            <span class="font-medium text-[var(--foreground)]">Weapon</span>
+        <div class="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
+          <label class="flex items-center gap-1.5 text-[var(--muted-foreground)] min-w-0 w-full sm:w-auto">
+            <span class="font-medium text-[var(--foreground)] shrink-0">Weapon</span>
             <select
               id="weapon-select"
-              class="px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] max-w-[220px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+              class="px-2 py-1.5 min-h-[38px] sm:min-h-0 flex-1 sm:flex-none rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] sm:max-w-[220px] min-w-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
             ></select>
           </label>
 
-          <div class="flex flex-wrap items-center gap-1.5">
+          <div class="grid grid-cols-3 sm:flex sm:flex-wrap sm:items-center gap-1.5 w-full sm:w-auto">
             <button
               id="btn-fire"
               type="button"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-[0.98] transition cursor-pointer touch-none"
+              class="col-span-3 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-[0.98] transition cursor-pointer touch-none"
             >
               <span id="fire-dot" class="inline-block w-2 h-2 rounded-full bg-current opacity-85"></span>
               <span>Hold to Fire</span>
@@ -61,7 +61,7 @@
             <button
               id="btn-single"
               type="button"
-              class="px-2.5 py-1.5 rounded font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] active:scale-[0.98] transition cursor-pointer"
+              class="inline-flex items-center justify-center px-2.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] active:scale-[0.98] transition cursor-pointer"
             >
               Single
             </button>
@@ -69,7 +69,7 @@
             <button
               id="btn-burst"
               type="button"
-              class="px-2.5 py-1.5 rounded font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] active:scale-[0.98] transition cursor-pointer"
+              class="inline-flex items-center justify-center px-2.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] active:scale-[0.98] transition cursor-pointer"
             >
               3-Rd
             </button>
@@ -78,23 +78,23 @@
               id="btn-auto"
               type="button"
               aria-pressed="false"
-              class="px-2.5 py-1.5 rounded font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer"
+              class="inline-flex items-center justify-center px-2.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer"
             >
               Auto
             </button>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <label for="rpm-slider" class="text-[var(--muted-foreground)]">RPM</label>
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0 w-full sm:w-auto">
+          <div class="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
+            <label for="rpm-slider" class="text-[var(--muted-foreground)] shrink-0">RPM</label>
             <input
               id="rpm-slider"
               type="range"
               min="0"
               max="1000"
               value="562"
-              class="w-24 sm:w-32 accent-[var(--primary)] cursor-pointer min-w-0"
+              class="flex-1 sm:flex-none sm:w-32 accent-[var(--primary)] cursor-pointer min-w-0"
             />
             <input
               id="rpm-input"
@@ -104,18 +104,18 @@
               step="1"
               value="800"
               aria-label="RPM value"
-              class="w-[68px] px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono tabular-nums text-right focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+              class="w-[68px] px-1.5 py-1 min-h-[36px] sm:min-h-0 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono tabular-nums text-right focus:outline-none focus:ring-1 focus:ring-[var(--primary)] shrink-0"
             />
           </div>
 
-          <div id="timescale-group" class="inline-flex flex-wrap rounded border border-[var(--border)] bg-[var(--background)] overflow-hidden">
-            <button type="button" data-scale="1" class="px-2 py-1 font-mono cursor-pointer transition">1x</button>
-            <button type="button" data-scale="0.5" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.5x</button>
-            <button type="button" data-scale="0.25" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.25x</button>
-            <button type="button" data-scale="0.1" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.1x</button>
-            <button type="button" data-scale="0.05" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.05x</button>
-            <button type="button" data-scale="0.01" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.01x</button>
-            <button type="button" data-scale="0.002" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">0.002x</button>
+          <div id="timescale-group" class="flex flex-wrap gap-1 w-full sm:w-auto">
+            <button type="button" data-scale="1" class="px-2.5 py-1.5 sm:px-2 sm:py-1 rounded border border-[var(--border)] font-mono cursor-pointer transition">1x</button>
+            <button type="button" data-scale="0.5" class="px-2.5 py-1.5 sm:px-2 sm:py-1 rounded border border-[var(--border)] font-mono cursor-pointer transition">0.5x</button>
+            <button type="button" data-scale="0.25" class="px-2.5 py-1.5 sm:px-2 sm:py-1 rounded border border-[var(--border)] font-mono cursor-pointer transition">0.25x</button>
+            <button type="button" data-scale="0.1" class="px-2.5 py-1.5 sm:px-2 sm:py-1 rounded border border-[var(--border)] font-mono cursor-pointer transition">0.1x</button>
+            <button type="button" data-scale="0.05" class="px-2.5 py-1.5 sm:px-2 sm:py-1 rounded border border-[var(--border)] font-mono cursor-pointer transition">0.05x</button>
+            <button type="button" data-scale="0.01" class="px-2.5 py-1.5 sm:px-2 sm:py-1 rounded border border-[var(--border)] font-mono cursor-pointer transition">0.01x</button>
+            <button type="button" data-scale="0.002" class="px-2.5 py-1.5 sm:px-2 sm:py-1 rounded border border-[var(--border)] font-mono cursor-pointer transition">0.002x</button>
           </div>
         </div>
       </div>
@@ -123,8 +123,8 @@
 
     <!-- Ballistics & Gas Expansion Canvas Card -->
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2 space-y-2">
-      <div class="relative w-full h-[270px] sm:h-[310px] rounded-md border border-[var(--card-border)] overflow-hidden cursor-crosshair">
-        <canvas id="sim-canvas" tabindex="0" class="block w-full h-full touch-none focus:outline-none"></canvas>
+      <div class="relative w-full h-[290px] sm:h-[310px] rounded-md border border-[var(--card-border)] overflow-hidden cursor-crosshair">
+        <canvas id="sim-canvas" tabindex="0" class="block w-full h-full touch-pan-y focus:outline-none"></canvas>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
         <div class="flex flex-wrap items-center gap-2">
@@ -142,7 +142,7 @@
         </div>
       </div>
       <div id="xray-panel" class="relative w-full h-[235px] sm:h-[275px] rounded-md border border-[var(--card-border)] overflow-hidden">
-        <canvas id="xray-canvas" class="block w-full h-full touch-none"></canvas>
+        <canvas id="xray-canvas" class="block w-full h-full touch-pan-y"></canvas>
       </div>
     </div>
 
@@ -156,9 +156,9 @@
         </div>
 
         <div id="supp-mode-group" class="grid grid-cols-3 rounded border border-[var(--border)] overflow-hidden">
-          <button type="button" data-supp="none" class="px-2 py-1.5 text-center cursor-pointer transition">None</button>
-          <button type="button" data-supp="baffles" class="px-2 py-1.5 text-center border-l border-[var(--border)] cursor-pointer transition">Baffles</button>
-          <button type="button" data-supp="baffles_wipes" class="px-2 py-1.5 text-center border-l border-[var(--border)] cursor-pointer transition">Baffles+Wipes</button>
+          <button type="button" data-supp="none" class="px-2 py-2 sm:py-1.5 text-center cursor-pointer transition">None</button>
+          <button type="button" data-supp="baffles" class="px-2 py-2 sm:py-1.5 text-center border-l border-[var(--border)] cursor-pointer transition">Baffles</button>
+          <button type="button" data-supp="baffles_wipes" class="px-2 py-2 sm:py-1.5 text-center border-l border-[var(--border)] cursor-pointer transition">Baffles+Wipes</button>
         </div>
 
         <p id="supp-compat-note" class="hidden text-[var(--warning)] leading-snug"></p>
@@ -168,7 +168,7 @@
             id="btn-cutaway"
             type="button"
             aria-pressed="true"
-            class="px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer transition"
+            class="px-2.5 py-1.5 sm:py-1 rounded border border-[var(--border)] cursor-pointer transition"
           >
             Cutaway X-Ray
           </button>
@@ -176,7 +176,7 @@
             id="btn-schlieren"
             type="button"
             aria-pressed="false"
-            class="px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer transition"
+            class="px-2.5 py-1.5 sm:py-1 rounded border border-[var(--border)] cursor-pointer transition"
           >
             Schlieren Optics
           </button>
@@ -184,8 +184,8 @@
 
         <div id="wipe-panel" class="space-y-2 pt-1.5 border-t border-[var(--card-border)]">
           <div id="wipe-medium-group" class="grid grid-cols-2 rounded border border-[var(--border)] overflow-hidden">
-            <button type="button" data-wet="dry" class="px-2 py-1 text-center cursor-pointer transition">Dry Wipes</button>
-            <button type="button" data-wet="wet" class="px-2 py-1 text-center border-l border-[var(--border)] cursor-pointer transition">Wet Wipes (Ablative)</button>
+            <button type="button" data-wet="dry" class="px-2 py-1.5 sm:py-1 text-center cursor-pointer transition">Dry Wipes</button>
+            <button type="button" data-wet="wet" class="px-2 py-1.5 sm:py-1 text-center border-l border-[var(--border)] cursor-pointer transition">Wet Wipes (Ablative)</button>
           </div>
           <div class="flex items-center justify-between gap-2">
             <span class="text-[var(--muted-foreground)]">Wipe Integrity</span>
@@ -228,24 +228,24 @@
         </div>
 
         <div id="ammo-mode-group" class="grid grid-cols-2 rounded border border-[var(--border)] overflow-hidden">
-          <button type="button" data-ammo="super" class="px-2 py-1.5 text-center cursor-pointer transition">Supersonic</button>
-          <button type="button" data-ammo="sub" class="px-2 py-1.5 text-center border-l border-[var(--border)] cursor-pointer transition">Subsonic</button>
+          <button type="button" data-ammo="super" class="px-2 py-2 sm:py-1.5 text-center cursor-pointer transition">Supersonic</button>
+          <button type="button" data-ammo="sub" class="px-2 py-2 sm:py-1.5 text-center border-l border-[var(--border)] cursor-pointer transition">Subsonic</button>
         </div>
 
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-[var(--muted-foreground)]">Range Scale</span>
-          <div id="range-scale-group" class="inline-flex rounded border border-[var(--border)] overflow-hidden">
-            <button type="button" data-range="5" class="px-2 py-1 font-mono cursor-pointer transition">5m (Close)</button>
-            <button type="button" data-range="50" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">50m (1:1)</button>
-            <button type="button" data-range="300" class="px-2 py-1 font-mono border-l border-[var(--border)] cursor-pointer transition">300m (5x V)</button>
+          <div id="range-scale-group" class="grid grid-cols-3 w-full sm:w-auto sm:inline-flex rounded border border-[var(--border)] overflow-hidden">
+            <button type="button" data-range="5" class="px-2 py-1.5 sm:py-1 font-mono text-center cursor-pointer transition">5m (Close)</button>
+            <button type="button" data-range="50" class="px-2 py-1.5 sm:py-1 font-mono text-center border-l border-[var(--border)] cursor-pointer transition">50m (1:1)</button>
+            <button type="button" data-range="300" class="px-2 py-1.5 sm:py-1 font-mono text-center border-l border-[var(--border)] cursor-pointer transition">300m (5x V)</button>
           </div>
         </div>
 
         <div id="shotgun-payload-wrap" class="hidden space-y-1">
           <span class="text-[var(--muted-foreground)]">12-Gauge Payload</span>
           <div id="payload-group" class="grid grid-cols-2 rounded border border-[var(--border)] overflow-hidden">
-            <button type="button" data-payload="buckshot" class="px-2 py-1 text-center cursor-pointer transition">00 Buckshot (9)</button>
-            <button type="button" data-payload="slug" class="px-2 py-1 text-center border-l border-[var(--border)] cursor-pointer transition">1oz Rifled Slug</button>
+            <button type="button" data-payload="buckshot" class="px-2 py-1.5 sm:py-1 text-center cursor-pointer transition">00 Buckshot (9)</button>
+            <button type="button" data-payload="slug" class="px-2 py-1.5 sm:py-1 text-center border-l border-[var(--border)] cursor-pointer transition">1oz Rifled Slug</button>
           </div>
         </div>
 

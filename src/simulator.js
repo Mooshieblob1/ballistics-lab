@@ -2528,7 +2528,7 @@ export function initBallisticsLab(exposeForTest) {
       const minBarrelTipX = Math.ceil(196 * s + 10);
       const targetFraction = rm === 5 ? 0.27 : (rm === 300 ? 0.14 : 0.19);
       const barrelTipX = Math.round(Math.max(minBarrelTipX, Math.min(280, w * targetFraction)));
-      const centerY = Math.round(h * 0.54);
+      const centerY = Math.round(h * (w < 480 ? 0.62 : 0.54));
       const boreY = centerY - 12 * s;
 
       let canLen = 0;
@@ -6441,9 +6441,13 @@ export function initBallisticsLab(exposeForTest) {
         ? ' \u00B7 CYCLING ' + cyclePct + '%'
         : '';
       const burstTag = isHyperActive && cyc.burstTotal > 1 ? ' [' + cyc.burstTotal + '-Rd ' + cyc.burstStep + '/' + cyc.burstTotal + ']' : '';
-      const line1 = state.weapon.name + ' \u00B7 ' + displayRpm + ' RPM' + burstTag + ' (' + scaleLabel + ', ' + rps + ' rps)';
+      const maxBoxW = Math.max(160, w - 16);
+      let line1 = state.weapon.name + ' \u00B7 ' + displayRpm + ' RPM' + burstTag + ' (' + scaleLabel + ', ' + rps + ' rps)';
+      if (w < 460 && ctx.measureText(line1).width + 16 > maxBoxW) {
+        line1 = state.weapon.name + ' \u00B7 ' + displayRpm + ' RPM' + burstTag + ' (' + scaleLabel + ')';
+      }
       const line2 = 'Voices ' + voices + '/' + MAX_VOICES + ' \u00B7 Fired ' + this.shotsFired + ' \u00B7 -' + supp.dbReduction + ' dB' + cycleSuffix;
-      const tlWidth = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 16;
+      const tlWidth = Math.min(maxBoxW, Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 16);
 
       ctx.fillStyle = schlieren ? 'rgba(15, 23, 42, 0.82)' : p.hudBg;
       this._fillRoundRect(ctx, 8, 8, tlWidth, 38, 5);
@@ -6451,13 +6455,18 @@ export function initBallisticsLab(exposeForTest) {
       ctx.lineWidth = 1;
       this._strokeRoundRect(ctx, 8, 8, tlWidth, 38, 5);
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(8, 8, Math.max(4, tlWidth - 4), 38);
+      ctx.clip();
       ctx.fillStyle = schlieren ? '#f8fafc' : p.fg;
       ctx.fillText(line1, 16, 13);
       ctx.fillStyle = schlieren ? '#94a3b8' : p.muted;
       ctx.fillText(line2, 16, 28);
+      ctx.restore();
 
       // Top-right Audio Headroom Monitor pill (stacks neatly on narrow screens)
-      const pillW = 208;
+      const pillW = Math.min(208, maxBoxW);
       const pillH = 38;
       const stackHud = tlWidth + pillW + 24 > w;
       const pillX = stackHud ? 8 : w - pillW - 8;
@@ -6470,7 +6479,7 @@ export function initBallisticsLab(exposeForTest) {
 
       const scopeX = pillX + 8;
       const scopeY = pillY + 8;
-      const scopeW = 76;
+      const scopeW = Math.max(44, Math.min(76, pillW - 132));
       const scopeH = 22;
 
       ctx.strokeStyle = schlieren ? 'rgba(148, 163, 184, 0.25)' : p.rulerLine;
@@ -7529,27 +7538,54 @@ export function initBallisticsLab(exposeForTest) {
       }
 
       const hasSupp = supp.mode !== 'none' && weapon.canSuppress;
-      const actionW = hasSupp ? Math.round(w * 0.63) : w - 16;
+      const stackXray = hasSupp && w < 600;
+      if (stackXray) {
+        const splitY = Math.round(h * 0.59);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(8, 4, w - 16, Math.max(40, splitY - 8));
+        ctx.clip();
+        this._drawActionMechanism(ctx, weapon, kin, 10, 6, Math.max(120, w - 20), Math.max(60, splitY - 12), p, schlieren);
+        ctx.restore();
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(8, 6, actionW - 8, h - 12);
-      ctx.clip();
-      this._drawActionMechanism(ctx, weapon, kin, 14, 10, actionW - 22, h - 20, p, schlieren);
-      ctx.restore();
-
-      if (hasSupp) {
-        const splitX = Math.round(w * 0.64);
         ctx.save();
         ctx.strokeStyle = p.border;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
-        ctx.moveTo(splitX, 10);
-        ctx.lineTo(splitX, h - 10);
+        ctx.moveTo(12, splitY);
+        ctx.lineTo(w - 12, splitY);
         ctx.stroke();
         ctx.restore();
 
-        this._drawSuppressorZoom(ctx, weapon, supp, st, splitX + 12, 12, w - splitX - 24, h - 24, p, schlieren);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(8, splitY + 4, w - 16, Math.max(40, h - splitY - 8));
+        ctx.clip();
+        this._drawSuppressorZoom(ctx, weapon, supp, st, 10, splitY + 6, Math.max(120, w - 20), Math.max(60, h - splitY - 12), p, schlieren);
+        ctx.restore();
+      } else {
+        const actionW = hasSupp ? Math.round(w * 0.63) : w - 16;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(8, 6, actionW - 8, h - 12);
+        ctx.clip();
+        this._drawActionMechanism(ctx, weapon, kin, 14, 10, actionW - 22, h - 20, p, schlieren);
+        ctx.restore();
+
+        if (hasSupp) {
+          const splitX = Math.round(w * 0.64);
+          ctx.save();
+          ctx.strokeStyle = p.border;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(splitX, 10);
+          ctx.lineTo(splitX, h - 10);
+          ctx.stroke();
+          ctx.restore();
+
+          this._drawSuppressorZoom(ctx, weapon, supp, st, splitX + 12, 12, w - splitX - 24, h - 24, p, schlieren);
+        }
       }
 
       ctx.restore();
@@ -7558,7 +7594,7 @@ export function initBallisticsLab(exposeForTest) {
     _drawActionMechanism(ctx, weapon, kin, ox, oy, aw, ah, p, schlieren) {
       const drawH = ah - 22;
       const cy = oy + Math.round(drawH * 0.49);
-      const sc = Math.min(1.16, Math.max(0.62, Math.min(aw / 450, drawH / 160)));
+      const sc = Math.min(1.16, Math.max(0.48, Math.min(aw / 440, drawH / 160)));
       const cx = ox + Math.round(aw * 0.48);
       const textMuted = schlieren ? '#94a3b8' : p.muted;
       const steel = p.steelBright;
@@ -9577,10 +9613,13 @@ export function initBallisticsLab(exposeForTest) {
       styleToggleButton(btnXrayToggle, state.cutawayEnabled);
       btnXrayToggle.textContent = state.cutawayEnabled ? 'Cutaway X-Ray [X]: ON' : 'Cutaway X-Ray [X]: OFF';
     }
+    const hasSupp = supp.mode !== 'none' && weapon.canSuppress;
     if (xrayPanel) {
       const wasHidden = xrayPanel.classList.contains('hidden');
+      const wasStacked = xrayPanel.classList.contains('xray-stacked');
       xrayPanel.classList.toggle('hidden', !state.cutawayEnabled);
-      if (state.cutawayEnabled && wasHidden && typeof xrayRenderer !== 'undefined') {
+      xrayPanel.classList.toggle('xray-stacked', hasSupp);
+      if (state.cutawayEnabled && (wasHidden || wasStacked !== hasSupp) && typeof xrayRenderer !== 'undefined') {
         xrayRenderer.forceResize();
       }
     }
@@ -9906,8 +9945,12 @@ export function initBallisticsLab(exposeForTest) {
   btnFire.addEventListener('pointerup', endHoldFire);
   btnFire.addEventListener('pointerleave', endHoldFire);
   btnFire.addEventListener('pointercancel', endHoldFire);
+  btnFire.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+  });
 
   canvas.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch') return;
     if (typeof canvas.focus === 'function') canvas.focus();
     beginHoldFire(e);
   });
