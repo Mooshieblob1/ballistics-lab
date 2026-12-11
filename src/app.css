@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@source "../index.html";
-@source "./";
 
 :root {
   color-scheme: dark;

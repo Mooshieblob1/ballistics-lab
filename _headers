@@ -1,0 +1,5 @@
+/_app/immutable/*
+  X-Content-Type-Options: nosniff
+
+/favicon.svg
+  X-Content-Type-Options: nosniff
