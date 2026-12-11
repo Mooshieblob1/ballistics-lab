@@ -18,6 +18,7 @@ export class FluidSim {
     inject_bullet_wake(x: number, y: number, vx_px: number, vy_px: number, mach: number, caliber_mm: number, is_supersonic: boolean, sim_dt: number): void;
     inject_thermal_shimmer(x0: number, y0: number, x1: number, y1: number, heat: number, dt: number): void;
     is_active(): boolean;
+    is_enclosed_box(): boolean;
     muzzle_jet_stride(): number;
     muzzle_jets_len(): number;
     muzzle_jets_ptr(): number;
@@ -27,6 +28,7 @@ export class FluidSim {
     rgba_len(): number;
     rgba_ptr(): number;
     set_domain(canvas_w: number, canvas_h: number): void;
+    set_enclosed_box(enclosed: boolean): void;
     step(sim_dt: number, real_dt: number, time_scale: number, c_visual: number): void;
 }
 
@@ -119,6 +121,7 @@ export interface InitOutput {
     readonly fluidsim_inject_bullet_wake: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly fluidsim_inject_thermal_shimmer: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly fluidsim_is_active: (a: number) => number;
+    readonly fluidsim_is_enclosed_box: (a: number) => number;
     readonly fluidsim_muzzle_jet_stride: (a: number) => number;
     readonly fluidsim_muzzle_jets_len: (a: number) => number;
     readonly fluidsim_muzzle_jets_ptr: (a: number) => number;
@@ -128,6 +131,7 @@ export interface InitOutput {
     readonly fluidsim_rgba_len: (a: number) => number;
     readonly fluidsim_rgba_ptr: (a: number) => number;
     readonly fluidsim_set_domain: (a: number, b: number, c: number) => void;
+    readonly fluidsim_set_enclosed_box: (a: number, b: number) => void;
     readonly fluidsim_step: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly get_gun_scale_for_range: (a: number, b: number) => number;
     readonly get_sim_constants: () => [number, number, number];

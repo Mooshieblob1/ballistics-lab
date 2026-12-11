@@ -14,6 +14,7 @@ export type { CycleEvent } from './CycleEvent.js';
 export type { CycleReadiness } from './CycleReadiness.js';
 export type { DropSolution } from './DropSolution.js';
 export type { EjectStyle } from './EjectStyle.js';
+export type { FluidBoundaryMode } from './FluidBoundaryMode.js';
 export type { PayloadKind } from './PayloadKind.js';
 export type { Point2D } from './Point2D.js';
 export type { RateScaling } from './RateScaling.js';

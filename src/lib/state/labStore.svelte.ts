@@ -1,5 +1,6 @@
 import type {
   AmmoMode,
+  FluidBoundaryMode,
   SuppressorMode,
   WeaponId,
   WipeWetMode
@@ -99,6 +100,8 @@ export class LabStore {
         this.controller.toggleCutaway();
       } else if (!e.repeat && (e.key === 'g' || e.key === 'G')) {
         this.controller.toggleSchlieren();
+      } else if (!e.repeat && (e.key === 'b' || e.key === 'B')) {
+        this.controller.toggleFluidBoundaryMode();
       }
     };
 
@@ -194,6 +197,14 @@ export class LabStore {
 
   toggleSchlieren(): void {
     this.controller?.toggleSchlieren();
+  }
+
+  setFluidBoundaryMode(mode: FluidBoundaryMode): void {
+    this.controller?.setFluidBoundaryMode(mode);
+  }
+
+  toggleFluidBoundaryMode(): void {
+    this.controller?.toggleFluidBoundaryMode();
   }
 
   setWipeWetMode(mode: WipeWetMode): void {

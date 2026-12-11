@@ -63,5 +63,6 @@
     <span>[S] Slow-Mo</span>
     <span>[X] Cutaway</span>
     <span>[G] Schlieren</span>
+    <span>[B] Bounds</span>
   </div>
 </div>

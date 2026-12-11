@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SuppressorMode, WipeWetMode } from '$lib/generated/index.js';
+  import type { FluidBoundaryMode, SuppressorMode, WipeWetMode } from '$lib/generated/index.js';
   import type { LabViewModel } from '$lib/state/labController.js';
 
   interface Props {
@@ -7,6 +7,7 @@
     onSetSuppressorMode: (mode: SuppressorMode) => void;
     onToggleCutaway: () => void;
     onToggleSchlieren: () => void;
+    onSetFluidBoundaryMode: (mode: FluidBoundaryMode) => void;
     onSetWipeWetMode: (mode: WipeWetMode) => void;
     onReplaceWipes: () => void;
     onRewetWipes: () => void;
@@ -17,6 +18,7 @@
     onSetSuppressorMode,
     onToggleCutaway,
     onToggleSchlieren,
+    onSetFluidBoundaryMode,
     onSetWipeWetMode,
     onReplaceWipes,
     onRewetWipes
@@ -110,6 +112,28 @@
           : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)]'
       }`}
     >Schlieren Optics</button>
+  </div>
+
+  <div class="flex items-center justify-between gap-2">
+    <span class="text-[var(--muted-foreground)] shrink-0">Gas Bounds [B]</span>
+    <div id="gas-boundary-group" class="grid grid-cols-2 rounded border border-[var(--border)] overflow-hidden">
+      <button
+        type="button"
+        data-boundary="open"
+        aria-pressed={vm.fluidBoundaryMode === 'open'}
+        title="Open outdoor field: plumes and shockwaves exit freely past canvas edges"
+        onclick={() => onSetFluidBoundaryMode('open')}
+        class={wetSegmentClass(vm.fluidBoundaryMode === 'open', false, false)}
+      >Open Field</button>
+      <button
+        type="button"
+        data-boundary="box"
+        aria-pressed={vm.fluidBoundaryMode === 'box'}
+        title="Enclosed box: solid walls deflect smoke and reflect acoustic shockwaves"
+        onclick={() => onSetFluidBoundaryMode('box')}
+        class={wetSegmentClass(vm.fluidBoundaryMode === 'box', false, true)}
+      >Enclosed Box</button>
+    </div>
   </div>
 
   <div
