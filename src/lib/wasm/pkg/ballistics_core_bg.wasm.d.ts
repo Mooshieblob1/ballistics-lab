@@ -1,6 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_fluidsim_free: (a: number, b: number) => void;
 export const build_soft_limiter_curve: () => [number, number];
 export const clamp_rpm: (a: number) => number;
 export const clamp_volume: (a: number) => number;
@@ -17,6 +18,30 @@ export const compute_suppression_metrics: (a: number, b: number, c: number, d: n
 export const compute_wipe_wear_per_shot: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number];
 export const deplete_wet_fluid: (a: number, b: number) => number;
 export const erode_wipe_integrity: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number];
+export const fluidsim_active_energy: (a: number) => number;
+export const fluidsim_blast_wave_stride: (a: number) => number;
+export const fluidsim_blast_waves_len: (a: number) => number;
+export const fluidsim_blast_waves_ptr: (a: number) => number;
+export const fluidsim_emit_muzzle_exit: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => void;
+export const fluidsim_emit_port_puff: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => void;
+export const fluidsim_gas_particle_stride: (a: number) => number;
+export const fluidsim_gas_particles_len: (a: number) => number;
+export const fluidsim_gas_particles_ptr: (a: number) => number;
+export const fluidsim_grid_height: (a: number) => number;
+export const fluidsim_grid_width: (a: number) => number;
+export const fluidsim_inject_bullet_wake: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
+export const fluidsim_inject_thermal_shimmer: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+export const fluidsim_is_active: (a: number) => number;
+export const fluidsim_muzzle_jet_stride: (a: number) => number;
+export const fluidsim_muzzle_jets_len: (a: number) => number;
+export const fluidsim_muzzle_jets_ptr: (a: number) => number;
+export const fluidsim_new: (a: number, b: number) => number;
+export const fluidsim_render_field: (a: number, b: number, c: number) => void;
+export const fluidsim_reset: (a: number) => void;
+export const fluidsim_rgba_len: (a: number) => number;
+export const fluidsim_rgba_ptr: (a: number) => number;
+export const fluidsim_set_domain: (a: number, b: number, c: number) => void;
+export const fluidsim_step: (a: number, b: number, c: number, d: number, e: number) => void;
 export const get_gun_scale_for_range: (a: number, b: number) => number;
 export const get_sim_constants: () => [number, number, number];
 export const get_weapon_catalog: () => [number, number, number];

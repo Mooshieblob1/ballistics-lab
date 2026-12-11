@@ -14,8 +14,8 @@ Live site: https://ballistics.mooshieblob.com
 
 ## Architecture
 
-- `crates/ballistics-core/`: Rust simulation core (`physics.rs`, `types.rs`, `weapons.rs`, `weapons_data.json`), `wasm-bindgen` exports, and `ts-rs` TypeScript binding generation (`src/lib/generated/`).
-- `src/lib/wasm/`: Compiled WASM package (`pkg/`) and typed TS wrapper (`engine.ts`, `browser.ts`).
+- `crates/ballistics-core/`: Rust simulation core (`fluid.rs` 2D Navier-Stokes + 9-point isotropic acoustic wave + Schlieren shadowgraph + flat linear-memory particle solver, `physics.rs`, `types.rs`, `weapons.rs`, `weapons_data.json`), `wasm-bindgen` exports, and `ts-rs` TypeScript binding generation (`src/lib/generated/`).
+- `src/lib/wasm/`: Compiled WASM package (`pkg/`), zero-copy WebAssembly memory fluid wrapper (`fluidField.ts`), and typed TS facade (`engine.ts`, `browser.ts`).
 - `src/lib/state/`, `src/lib/audio/`, `src/lib/render/`, `src/lib/components/`: Strict TypeScript controller, Web Audio DSP synthesizer, HTML5 Canvas 2D visualizers, and Svelte 5 rune UI.
 - `src/hooks.server.ts` & `svelte.config.js`: Nonce-based strict Content Security Policy (`wasm-unsafe-eval`, no `unsafe-inline` / `unsafe-eval`) deployed via `@sveltejs/adapter-cloudflare`.
 

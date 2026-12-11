@@ -1,5 +1,220 @@
 /* @ts-self-types="./ballistics_core.d.ts" */
 
+export class FluidSim {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        FluidSimFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_fluidsim_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    active_energy() {
+        const ret = wasm.fluidsim_active_energy(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {number}
+     */
+    blast_wave_stride() {
+        const ret = wasm.fluidsim_blast_wave_stride(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    blast_waves_len() {
+        const ret = wasm.fluidsim_blast_waves_len(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    blast_waves_ptr() {
+        const ret = wasm.fluidsim_blast_waves_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} exit_x
+     * @param {number} exit_y
+     * @param {number} bore_angle
+     * @param {number} gun_scale
+     * @param {number} jet_strength
+     * @param {number} gas_escape
+     * @param {number} wet_frac
+     * @param {boolean} is_black_powder
+     * @param {boolean} has_brake
+     * @param {boolean} is_suppressed
+     * @param {number} c_visual
+     * @param {number} sim_age
+     * @param {number} time_scale
+     */
+    emit_muzzle_exit(exit_x, exit_y, bore_angle, gun_scale, jet_strength, gas_escape, wet_frac, is_black_powder, has_brake, is_suppressed, c_visual, sim_age, time_scale) {
+        wasm.fluidsim_emit_muzzle_exit(this.__wbg_ptr, exit_x, exit_y, bore_angle, gun_scale, jet_strength, gas_escape, wet_frac, is_black_powder, has_brake, is_suppressed, c_visual, sim_age, time_scale);
+    }
+    /**
+     * @param {number} x
+     * @param {number} y
+     * @param {number} vx
+     * @param {number} vy
+     * @param {number} radius
+     * @param {number} grow
+     * @param {number} heat
+     * @param {number} alpha
+     * @param {number} max_life
+     * @param {number} drag_rate
+     * @param {number} kind
+     * @param {number} fluid_vel_scale
+     * @param {number} fluid_pressure
+     */
+    emit_port_puff(x, y, vx, vy, radius, grow, heat, alpha, max_life, drag_rate, kind, fluid_vel_scale, fluid_pressure) {
+        wasm.fluidsim_emit_port_puff(this.__wbg_ptr, x, y, vx, vy, radius, grow, heat, alpha, max_life, drag_rate, kind, fluid_vel_scale, fluid_pressure);
+    }
+    /**
+     * @returns {number}
+     */
+    gas_particle_stride() {
+        const ret = wasm.fluidsim_gas_particle_stride(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    gas_particles_len() {
+        const ret = wasm.fluidsim_gas_particles_len(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    gas_particles_ptr() {
+        const ret = wasm.fluidsim_gas_particles_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    grid_height() {
+        const ret = wasm.fluidsim_grid_height(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    grid_width() {
+        const ret = wasm.fluidsim_grid_width(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} x
+     * @param {number} y
+     * @param {number} vx_px
+     * @param {number} vy_px
+     * @param {number} mach
+     * @param {number} caliber_mm
+     * @param {boolean} is_supersonic
+     * @param {number} sim_dt
+     */
+    inject_bullet_wake(x, y, vx_px, vy_px, mach, caliber_mm, is_supersonic, sim_dt) {
+        wasm.fluidsim_inject_bullet_wake(this.__wbg_ptr, x, y, vx_px, vy_px, mach, caliber_mm, is_supersonic, sim_dt);
+    }
+    /**
+     * @param {number} x0
+     * @param {number} y0
+     * @param {number} x1
+     * @param {number} y1
+     * @param {number} heat
+     * @param {number} dt
+     */
+    inject_thermal_shimmer(x0, y0, x1, y1, heat, dt) {
+        wasm.fluidsim_inject_thermal_shimmer(this.__wbg_ptr, x0, y0, x1, y1, heat, dt);
+    }
+    /**
+     * @returns {boolean}
+     */
+    is_active() {
+        const ret = wasm.fluidsim_is_active(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {number}
+     */
+    muzzle_jet_stride() {
+        const ret = wasm.fluidsim_muzzle_jet_stride(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    muzzle_jets_len() {
+        const ret = wasm.fluidsim_muzzle_jets_len(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    muzzle_jets_ptr() {
+        const ret = wasm.fluidsim_muzzle_jets_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} grid_w
+     * @param {number} grid_h
+     */
+    constructor(grid_w, grid_h) {
+        const ret = wasm.fluidsim_new(grid_w, grid_h);
+        this.__wbg_ptr = ret;
+        FluidSimFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {boolean} schlieren
+     * @param {boolean} is_light_theme
+     */
+    render_field(schlieren, is_light_theme) {
+        wasm.fluidsim_render_field(this.__wbg_ptr, schlieren, is_light_theme);
+    }
+    reset() {
+        wasm.fluidsim_reset(this.__wbg_ptr);
+    }
+    /**
+     * @returns {number}
+     */
+    rgba_len() {
+        const ret = wasm.fluidsim_rgba_len(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    rgba_ptr() {
+        const ret = wasm.fluidsim_rgba_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} canvas_w
+     * @param {number} canvas_h
+     */
+    set_domain(canvas_w, canvas_h) {
+        wasm.fluidsim_set_domain(this.__wbg_ptr, canvas_w, canvas_h);
+    }
+    /**
+     * @param {number} sim_dt
+     * @param {number} real_dt
+     * @param {number} time_scale
+     * @param {number} c_visual
+     */
+    step(sim_dt, real_dt, time_scale, c_visual) {
+        wasm.fluidsim_step(this.__wbg_ptr, sim_dt, real_dt, time_scale, c_visual);
+    }
+}
+if (Symbol.dispose) FluidSim.prototype[Symbol.dispose] = FluidSim.prototype.free;
+
 /**
  * @returns {Float32Array}
  */
@@ -732,6 +947,10 @@ function __wbg_get_imports() {
         "./ballistics_core_bg.js": import0,
     };
 }
+
+const FluidSimFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_fluidsim_free(ptr, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();

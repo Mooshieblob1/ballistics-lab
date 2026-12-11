@@ -104,43 +104,6 @@ export interface BarrelPose {
   hasNielsen: boolean;
 }
 
-export interface GasParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  r: number;
-  grow: number;
-  heat: number;
-  alpha: number;
-  isSmoke?: boolean;
-  isSteam?: boolean;
-  life: number;
-  maxLife: number;
-  dragRate: number;
-  precursor: boolean;
-}
-
-export interface BlastWave {
-  x: number;
-  y: number;
-  r: number;
-  speed: number;
-  maxRadius: number;
-  intensity: number;
-  life: number;
-}
-
-export interface MuzzleJet {
-  x: number;
-  y: number;
-  strength: number;
-  hasBrake: boolean;
-  rot: number;
-  life: number;
-  maxLife: number;
-}
-
 export interface BulletVisual {
   x: number;
   y: number;

@@ -1,6 +1,35 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export class FluidSim {
+    free(): void;
+    [Symbol.dispose](): void;
+    active_energy(): number;
+    blast_wave_stride(): number;
+    blast_waves_len(): number;
+    blast_waves_ptr(): number;
+    emit_muzzle_exit(exit_x: number, exit_y: number, bore_angle: number, gun_scale: number, jet_strength: number, gas_escape: number, wet_frac: number, is_black_powder: boolean, has_brake: boolean, is_suppressed: boolean, c_visual: number, sim_age: number, time_scale: number): void;
+    emit_port_puff(x: number, y: number, vx: number, vy: number, radius: number, grow: number, heat: number, alpha: number, max_life: number, drag_rate: number, kind: number, fluid_vel_scale: number, fluid_pressure: number): void;
+    gas_particle_stride(): number;
+    gas_particles_len(): number;
+    gas_particles_ptr(): number;
+    grid_height(): number;
+    grid_width(): number;
+    inject_bullet_wake(x: number, y: number, vx_px: number, vy_px: number, mach: number, caliber_mm: number, is_supersonic: boolean, sim_dt: number): void;
+    inject_thermal_shimmer(x0: number, y0: number, x1: number, y1: number, heat: number, dt: number): void;
+    is_active(): boolean;
+    muzzle_jet_stride(): number;
+    muzzle_jets_len(): number;
+    muzzle_jets_ptr(): number;
+    constructor(grid_w: number, grid_h: number);
+    render_field(schlieren: boolean, is_light_theme: boolean): void;
+    reset(): void;
+    rgba_len(): number;
+    rgba_ptr(): number;
+    set_domain(canvas_w: number, canvas_h: number): void;
+    step(sim_dt: number, real_dt: number, time_scale: number, c_visual: number): void;
+}
+
 export function build_soft_limiter_curve(): Float32Array;
 
 export function clamp_rpm(val: number): number;
@@ -59,6 +88,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_fluidsim_free: (a: number, b: number) => void;
     readonly build_soft_limiter_curve: () => [number, number];
     readonly clamp_rpm: (a: number) => number;
     readonly clamp_volume: (a: number) => number;
@@ -75,6 +105,30 @@ export interface InitOutput {
     readonly compute_wipe_wear_per_shot: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number];
     readonly deplete_wet_fluid: (a: number, b: number) => number;
     readonly erode_wipe_integrity: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number];
+    readonly fluidsim_active_energy: (a: number) => number;
+    readonly fluidsim_blast_wave_stride: (a: number) => number;
+    readonly fluidsim_blast_waves_len: (a: number) => number;
+    readonly fluidsim_blast_waves_ptr: (a: number) => number;
+    readonly fluidsim_emit_muzzle_exit: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => void;
+    readonly fluidsim_emit_port_puff: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => void;
+    readonly fluidsim_gas_particle_stride: (a: number) => number;
+    readonly fluidsim_gas_particles_len: (a: number) => number;
+    readonly fluidsim_gas_particles_ptr: (a: number) => number;
+    readonly fluidsim_grid_height: (a: number) => number;
+    readonly fluidsim_grid_width: (a: number) => number;
+    readonly fluidsim_inject_bullet_wake: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
+    readonly fluidsim_inject_thermal_shimmer: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+    readonly fluidsim_is_active: (a: number) => number;
+    readonly fluidsim_muzzle_jet_stride: (a: number) => number;
+    readonly fluidsim_muzzle_jets_len: (a: number) => number;
+    readonly fluidsim_muzzle_jets_ptr: (a: number) => number;
+    readonly fluidsim_new: (a: number, b: number) => number;
+    readonly fluidsim_render_field: (a: number, b: number, c: number) => void;
+    readonly fluidsim_reset: (a: number) => void;
+    readonly fluidsim_rgba_len: (a: number) => number;
+    readonly fluidsim_rgba_ptr: (a: number) => number;
+    readonly fluidsim_set_domain: (a: number, b: number, c: number) => void;
+    readonly fluidsim_step: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly get_gun_scale_for_range: (a: number, b: number) => number;
     readonly get_sim_constants: () => [number, number, number];
     readonly get_weapon_catalog: () => [number, number, number];
