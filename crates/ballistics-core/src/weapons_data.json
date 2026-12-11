@@ -1,0 +1,2328 @@
+{
+  "weapons": {
+    "flintlock": {
+      "id": "flintlock",
+      "name": "Flintlock Musket",
+      "caliber": ".69 Lead Ball",
+      "actionType": "muzzle_loader",
+      "actionLabel": "Flintlock Muzzle-Loader",
+      "defaultRpm": 6,
+      "super": {
+        "vel": 390,
+        "massG": 28
+      },
+      "sub": {
+        "vel": 275,
+        "massG": 28
+      },
+      "canSuppress": false,
+      "noSuppressReason": "Smoothbore muzzle-loader cannot mount suppressor",
+      "allowWipes": false,
+      "isShotgun": false,
+      "isRotary": false,
+      "isFlintlock": true,
+      "isBlackPowder": true,
+      "gasPressure": 1.22,
+      "hasBrake": false,
+      "ejectStyle": "none",
+      "canStyle": "none",
+      "recoilImpulse": 9.2,
+      "climbImpulse": 0.042,
+      "kDrag": 0.0046,
+      "thumpBaseHz": 96,
+      "tailDur": 0.42,
+      "caliberMm": 17.5,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "69_ball",
+          "name": ".69 Round Ball",
+          "shortLabel": "Round Ball",
+          "profile": "fmj_rn",
+          "payloadKind": "ball"
+        },
+        {
+          "id": "69_buckball",
+          "name": "Buck & Ball",
+          "shortLabel": "Buck & Ball",
+          "profile": "fmj_rn",
+          "payloadKind": "buck_and_ball",
+          "super": {
+            "vel": 370,
+            "massG": 34
+          },
+          "sub": {
+            "vel": 265,
+            "massG": 34
+          }
+        }
+      ]
+    },
+    "sharps": {
+      "id": "sharps",
+      "name": "Sharps 1874",
+      "caliber": ".45-70 Govt",
+      "actionType": "falling_block",
+      "actionLabel": "Falling-Block Breech",
+      "defaultRpm": 24,
+      "super": {
+        "vel": 425,
+        "massG": 26.2
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 32.4
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.92,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "rifle",
+      "recoilImpulse": 8.4,
+      "climbImpulse": 0.032,
+      "kDrag": 0.00145,
+      "thumpBaseHz": 118,
+      "tailDur": 0.3,
+      "caliberMm": 11.6,
+      "defaultBulletProfile": "fn",
+      "ammoTypes": [
+        {
+          "id": "4570_405",
+          "name": "405gr Lead FN",
+          "shortLabel": "405gr Lead",
+          "profile": "fn",
+          "leadNose": true
+        },
+        {
+          "id": "4570_300",
+          "name": "300gr JHP",
+          "shortLabel": "300gr JHP",
+          "profile": "jhp",
+          "super": {
+            "vel": 525,
+            "massG": 19.4
+          }
+        }
+      ]
+    },
+    "win1894": {
+      "id": "win1894",
+      "name": "Winchester 1894",
+      "caliber": ".30-30 Win",
+      "actionType": "lever_action",
+      "actionLabel": "Lever-Action Link",
+      "defaultRpm": 75,
+      "super": {
+        "vel": 728,
+        "massG": 9.7
+      },
+      "sub": {
+        "vel": 320,
+        "massG": 11.7
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.95,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "rifle",
+      "recoilImpulse": 6.4,
+      "climbImpulse": 0.025,
+      "kDrag": 0.00118,
+      "thumpBaseHz": 144,
+      "tailDur": 0.25,
+      "caliberMm": 7.8,
+      "defaultBulletProfile": "soft_point",
+      "ammoTypes": [
+        {
+          "id": "3030_fn",
+          "name": "150gr Flat-Nose",
+          "shortLabel": "Flat-Nose",
+          "profile": "soft_point",
+          "leadNose": true
+        },
+        {
+          "id": "3030_ftx",
+          "name": "160gr LeverEvol",
+          "shortLabel": "LeverEvol",
+          "profile": "spitzer",
+          "tipColor": "#ef4444",
+          "super": {
+            "vel": 740,
+            "massG": 10.4
+          },
+          "kDragMult": 0.78
+        }
+      ]
+    },
+    "luger": {
+      "id": "luger",
+      "name": "Luger P08",
+      "caliber": "9x19mm",
+      "actionType": "toggle_lock",
+      "actionLabel": "Toggle-Lock Knee",
+      "defaultRpm": 360,
+      "super": {
+        "vel": 375,
+        "massG": 8
+      },
+      "sub": {
+        "vel": 300,
+        "massG": 9.5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.6,
+      "hasBrake": false,
+      "ejectStyle": "brass9",
+      "canStyle": "pistol",
+      "recoilImpulse": 5,
+      "climbImpulse": 0.026,
+      "kDrag": 0.0021,
+      "thumpBaseHz": 192,
+      "tailDur": 0.17,
+      "caliberMm": 9,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "9mm_fmj",
+          "name": "124gr FMJ RN",
+          "shortLabel": "FMJ RN",
+          "profile": "fmj_rn"
+        },
+        {
+          "id": "9mm_tc",
+          "name": "1902 Truncated",
+          "shortLabel": "1902 TC",
+          "profile": "fn",
+          "kDragMult": 1.06
+        },
+        {
+          "id": "9mm_jhp",
+          "name": "124gr JHP",
+          "shortLabel": "JHP",
+          "profile": "jhp",
+          "caseStyle": "nickel"
+        }
+      ]
+    },
+    "g19": {
+      "id": "g19",
+      "name": "Glock 19 / 18C",
+      "caliber": "9x19mm",
+      "defaultRpm": 1200,
+      "super": {
+        "vel": 380,
+        "massG": 7.5
+      },
+      "sub": {
+        "vel": 300,
+        "massG": 9.5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.62,
+      "hasBrake": false,
+      "ejectStyle": "brass9",
+      "canStyle": "pistol",
+      "recoilImpulse": 5.2,
+      "climbImpulse": 0.028,
+      "kDrag": 0.0021,
+      "thumpBaseHz": 195,
+      "tailDur": 0.17,
+      "actionType": "short_recoil_tilt",
+      "actionLabel": "Short-Recoil Browning Tilt",
+      "caliberMm": 9,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "9mm_fmj",
+          "name": "124gr FMJ RN",
+          "shortLabel": "FMJ RN",
+          "profile": "fmj_rn"
+        },
+        {
+          "id": "9mm_jhp",
+          "name": "124gr JHP",
+          "shortLabel": "JHP",
+          "profile": "jhp",
+          "caseStyle": "nickel",
+          "kDragMult": 1.08
+        },
+        {
+          "id": "9mm_ap",
+          "name": "7N21 Steel AP",
+          "shortLabel": "7N21 AP",
+          "profile": "ap",
+          "tipColor": "#111827",
+          "velDeltaSuper": 45,
+          "massSuper": 5.4,
+          "gasMult": 1.1
+        }
+      ]
+    },
+    "m1911": {
+      "id": "m1911",
+      "name": "M1911A1 (.45)",
+      "caliber": ".45 ACP",
+      "defaultRpm": 450,
+      "super": {
+        "vel": 255,
+        "massG": 14.9
+      },
+      "sub": {
+        "vel": 255,
+        "massG": 14.9
+      },
+      "subsonicOnly": true,
+      "subsonicReason": "Standard .45 ACP 230gr ball is inherently subsonic (< 343 m/s)",
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.58,
+      "hasBrake": false,
+      "ejectStyle": "brass45",
+      "canStyle": "pistol",
+      "recoilImpulse": 6.4,
+      "climbImpulse": 0.035,
+      "kDrag": 0.00165,
+      "thumpBaseHz": 158,
+      "tailDur": 0.19,
+      "actionType": "short_recoil_tilt",
+      "actionLabel": "Short-Recoil Swinging Link",
+      "caliberMm": 11.5,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "45_fmj",
+          "name": "230gr FMJ Ball",
+          "shortLabel": "FMJ Ball",
+          "profile": "fmj_rn",
+          "subsonicOnly": true
+        },
+        {
+          "id": "45_jhp",
+          "name": "230gr JHP",
+          "shortLabel": "JHP",
+          "profile": "jhp",
+          "caseStyle": "nickel",
+          "subsonicOnly": true
+        },
+        {
+          "id": "45_swc",
+          "name": "200gr Wadcutter",
+          "shortLabel": "LSWC",
+          "profile": "wadcutter",
+          "leadNose": true,
+          "massSub": 13,
+          "velDeltaSub": -10,
+          "subsonicOnly": true
+        }
+      ]
+    },
+    "mp5": {
+      "id": "mp5",
+      "name": "HK MP5A3",
+      "caliber": "9x19mm",
+      "defaultRpm": 800,
+      "super": {
+        "vel": 400,
+        "massG": 7.5
+      },
+      "sub": {
+        "vel": 305,
+        "massG": 9.5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.66,
+      "hasBrake": false,
+      "ejectStyle": "brass9",
+      "canStyle": "smg",
+      "recoilImpulse": 4.5,
+      "climbImpulse": 0.015,
+      "kDrag": 0.0021,
+      "thumpBaseHz": 205,
+      "tailDur": 0.18,
+      "actionType": "roller_delayed",
+      "actionLabel": "Roller-Delayed Blowback",
+      "caliberMm": 9,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "9mm_fmj",
+          "name": "124gr FMJ RN",
+          "shortLabel": "FMJ RN",
+          "profile": "fmj_rn"
+        },
+        {
+          "id": "9mm_jhp",
+          "name": "124gr JHP",
+          "shortLabel": "JHP",
+          "profile": "jhp",
+          "caseStyle": "nickel",
+          "kDragMult": 1.08
+        },
+        {
+          "id": "9mm_ap",
+          "name": "7N21 Steel AP",
+          "shortLabel": "7N21 AP",
+          "profile": "ap",
+          "tipColor": "#111827",
+          "velDeltaSuper": 45,
+          "massSuper": 5.4,
+          "gasMult": 1.1
+        }
+      ]
+    },
+    "vector": {
+      "id": "vector",
+      "name": "KRISS Vector",
+      "caliber": ".45 ACP",
+      "defaultRpm": 1200,
+      "super": {
+        "vel": 265,
+        "massG": 14.9
+      },
+      "sub": {
+        "vel": 265,
+        "massG": 14.9
+      },
+      "subsonicOnly": true,
+      "subsonicReason": "Standard .45 ACP 230gr ball is inherently subsonic (< 343 m/s)",
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.6,
+      "hasBrake": false,
+      "ejectStyle": "brass45",
+      "canStyle": "smg",
+      "recoilImpulse": 3.4,
+      "climbImpulse": 0.007,
+      "kDrag": 0.00165,
+      "thumpBaseHz": 165,
+      "tailDur": 0.17,
+      "actionType": "super_v",
+      "actionLabel": "Super-V Off-Axis Slider",
+      "caliberMm": 11.5,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "45_fmj",
+          "name": "230gr FMJ Ball",
+          "shortLabel": "FMJ Ball",
+          "profile": "fmj_rn",
+          "subsonicOnly": true
+        },
+        {
+          "id": "45_jhp",
+          "name": "230gr JHP",
+          "shortLabel": "JHP",
+          "profile": "jhp",
+          "caseStyle": "nickel",
+          "subsonicOnly": true
+        },
+        {
+          "id": "45_swc",
+          "name": "200gr Wadcutter",
+          "shortLabel": "LSWC",
+          "profile": "wadcutter",
+          "leadNose": true,
+          "massSub": 13,
+          "velDeltaSub": -10,
+          "subsonicOnly": true
+        }
+      ]
+    },
+    "m4a1": {
+      "id": "m4a1",
+      "name": "M4A1 Carbine",
+      "caliber": "5.56x45mm",
+      "defaultRpm": 800,
+      "super": {
+        "vel": 910,
+        "massG": 4
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1,
+      "hasBrake": true,
+      "ejectStyle": "brass556",
+      "canStyle": "rifle",
+      "recoilImpulse": 6.8,
+      "climbImpulse": 0.02,
+      "kDrag": 0.00105,
+      "thumpBaseHz": 185,
+      "tailDur": 0.24,
+      "actionType": "direct_impingement",
+      "actionLabel": "DI Gas / Rotating Bolt",
+      "caliberMm": 5.56,
+      "defaultBulletProfile": "spitzer",
+      "ammoTypes": [
+        {
+          "id": "556_m193",
+          "name": "M193 55gr FMJ",
+          "shortLabel": "M193 FMJ",
+          "profile": "spitzer",
+          "super": {
+            "vel": 910,
+            "massG": 3.6
+          },
+          "sub": {
+            "vel": 315,
+            "massG": 5
+          }
+        },
+        {
+          "id": "556_m855a1",
+          "name": "M855A1 EPR (AP)",
+          "shortLabel": "M855A1 AP",
+          "profile": "ap",
+          "tipColor": "#cbd5e1",
+          "super": {
+            "vel": 935,
+            "massG": 4
+          },
+          "sub": {
+            "vel": 320,
+            "massG": 5
+          },
+          "gasMult": 1.06
+        },
+        {
+          "id": "556_mk262",
+          "name": "Mk 262 77gr OTM",
+          "shortLabel": "Mk 262 OTM",
+          "profile": "match_otm",
+          "super": {
+            "vel": 835,
+            "massG": 5
+          },
+          "sub": {
+            "vel": 315,
+            "massG": 5
+          },
+          "kDragMult": 0.84
+        },
+        {
+          "id": "556_jhp",
+          "name": "62gr Hollow-Pt",
+          "shortLabel": "62gr JHP",
+          "profile": "jhp",
+          "super": {
+            "vel": 865,
+            "massG": 4
+          },
+          "sub": {
+            "vel": 310,
+            "massG": 4.5
+          }
+        }
+      ]
+    },
+    "ak47": {
+      "id": "ak47",
+      "name": "AK-47 / AKM",
+      "caliber": "7.62x39mm",
+      "defaultRpm": 600,
+      "super": {
+        "vel": 715,
+        "massG": 8
+      },
+      "sub": {
+        "vel": 310,
+        "massG": 12.7
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.12,
+      "hasBrake": true,
+      "ejectStyle": "brass762",
+      "canStyle": "pbs1",
+      "recoilImpulse": 8.4,
+      "climbImpulse": 0.028,
+      "kDrag": 0.00115,
+      "thumpBaseHz": 152,
+      "tailDur": 0.28,
+      "actionType": "long_stroke_piston",
+      "actionLabel": "Long-Stroke Gas Piston",
+      "caliberMm": 7.62,
+      "defaultBulletProfile": "spitzer",
+      "ammoTypes": [
+        {
+          "id": "762_m43",
+          "name": "M43 123gr FMJ",
+          "shortLabel": "M43 FMJ",
+          "profile": "spitzer",
+          "caseStyle": "steel"
+        },
+        {
+          "id": "762_bz",
+          "name": "BZ API (AP)",
+          "shortLabel": "BZ API",
+          "profile": "ap",
+          "caseStyle": "steel",
+          "tipColor": "#111827",
+          "tipBand": "#ef4444",
+          "super": {
+            "vel": 735,
+            "massG": 7.7
+          },
+          "sub": {
+            "vel": 315,
+            "massG": 12.7
+          }
+        },
+        {
+          "id": "762_jhp",
+          "name": "123gr JHP",
+          "shortLabel": "123gr JHP",
+          "profile": "jhp",
+          "caseStyle": "steel",
+          "super": {
+            "vel": 710,
+            "massG": 8
+          },
+          "sub": {
+            "vel": 305,
+            "massG": 12.7
+          }
+        },
+        {
+          "id": "762_us",
+          "name": "US 196gr Sub",
+          "shortLabel": "US Sub",
+          "profile": "fmj_rn",
+          "caseStyle": "steel",
+          "tipColor": "#22c55e",
+          "subsonicOnly": true,
+          "subsonicReason": "7.62x39mm US 196gr is a dedicated PBS-1 subsonic round (< 343 m/s)",
+          "super": {
+            "vel": 300,
+            "massG": 12.7
+          },
+          "sub": {
+            "vel": 300,
+            "massG": 12.7
+          },
+          "gasMult": 0.78,
+          "recoilMult": 0.78
+        }
+      ]
+    },
+    "benelli_m4": {
+      "id": "benelli_m4",
+      "name": "Benelli M4",
+      "caliber": "12-Gauge",
+      "defaultRpm": 300,
+      "super": {
+        "vel": 405,
+        "massG": 32
+      },
+      "sub": {
+        "vel": 295,
+        "massG": 32
+      },
+      "canSuppress": true,
+      "allowWipes": false,
+      "noWipesReason": "Shot wad requires baffle guide rails (no wipes)",
+      "isShotgun": true,
+      "isRotary": false,
+      "gasPressure": 1.15,
+      "hasBrake": false,
+      "ejectStyle": "hull12",
+      "canStyle": "shotgun",
+      "recoilImpulse": 12,
+      "climbImpulse": 0.044,
+      "kDrag": 0.0082,
+      "thumpBaseHz": 95,
+      "tailDur": 0.34,
+      "actionType": "gas_shotgun",
+      "actionLabel": "ARGO Twin-Piston Rotary Bolt",
+      "caliberMm": 18.5,
+      "defaultBulletProfile": "fn",
+      "ammoTypes": [
+        {
+          "id": "buckshot",
+          "name": "00 Buckshot",
+          "shortLabel": "00 Buck",
+          "profile": "fn",
+          "payloadKind": "buckshot",
+          "hullColor": "#dc2626",
+          "hullLight": "#f87171"
+        },
+        {
+          "id": "slug",
+          "name": "1oz Rifled Slug",
+          "shortLabel": "1oz Slug",
+          "profile": "fn",
+          "payloadKind": "slug",
+          "super": {
+            "vel": 440,
+            "massG": 28.4
+          },
+          "sub": {
+            "vel": 300,
+            "massG": 28.4
+          },
+          "kDrag": 0.0052,
+          "hullColor": "#15803d",
+          "hullLight": "#4ade80"
+        },
+        {
+          "id": "birdshot",
+          "name": "Birdshot #7.5",
+          "shortLabel": "Birdshot",
+          "profile": "fmj_rn",
+          "payloadKind": "birdshot",
+          "super": {
+            "vel": 390,
+            "massG": 28
+          },
+          "sub": {
+            "vel": 285,
+            "massG": 28
+          },
+          "kDrag": 0.0145,
+          "hullColor": "#ca8a04",
+          "hullLight": "#facc15"
+        },
+        {
+          "id": "flechette",
+          "name": "Flechette Sabot",
+          "shortLabel": "Flechette",
+          "profile": "ap",
+          "payloadKind": "flechette",
+          "super": {
+            "vel": 435,
+            "massG": 24
+          },
+          "sub": {
+            "vel": 305,
+            "massG": 24
+          },
+          "kDrag": 0.0042,
+          "hullColor": "#334155",
+          "hullLight": "#94a3b8"
+        }
+      ]
+    },
+    "aa12": {
+      "id": "aa12",
+      "name": "AA-12 Auto Shotgun",
+      "caliber": "12-Gauge",
+      "defaultRpm": 300,
+      "super": {
+        "vel": 395,
+        "massG": 32
+      },
+      "sub": {
+        "vel": 290,
+        "massG": 32
+      },
+      "canSuppress": true,
+      "allowWipes": false,
+      "noWipesReason": "Shot wad requires baffle guide rails (no wipes)",
+      "isShotgun": true,
+      "isRotary": false,
+      "gasPressure": 1.12,
+      "hasBrake": false,
+      "ejectStyle": "hull12",
+      "canStyle": "shotgun",
+      "recoilImpulse": 5.5,
+      "climbImpulse": 0.012,
+      "kDrag": 0.0082,
+      "thumpBaseHz": 98,
+      "tailDur": 0.32,
+      "actionType": "gas_shotgun",
+      "actionLabel": "API Open-Bolt Long Stroke",
+      "caliberMm": 18.5,
+      "defaultBulletProfile": "fn",
+      "ammoTypes": [
+        {
+          "id": "buckshot",
+          "name": "00 Buckshot",
+          "shortLabel": "00 Buck",
+          "profile": "fn",
+          "payloadKind": "buckshot",
+          "hullColor": "#dc2626",
+          "hullLight": "#f87171"
+        },
+        {
+          "id": "slug",
+          "name": "1oz Rifled Slug",
+          "shortLabel": "1oz Slug",
+          "profile": "fn",
+          "payloadKind": "slug",
+          "super": {
+            "vel": 440,
+            "massG": 28.4
+          },
+          "sub": {
+            "vel": 300,
+            "massG": 28.4
+          },
+          "kDrag": 0.0052,
+          "hullColor": "#15803d",
+          "hullLight": "#4ade80"
+        },
+        {
+          "id": "birdshot",
+          "name": "Birdshot #7.5",
+          "shortLabel": "Birdshot",
+          "profile": "fmj_rn",
+          "payloadKind": "birdshot",
+          "super": {
+            "vel": 390,
+            "massG": 28
+          },
+          "sub": {
+            "vel": 285,
+            "massG": 28
+          },
+          "kDrag": 0.0145,
+          "hullColor": "#ca8a04",
+          "hullLight": "#facc15"
+        },
+        {
+          "id": "flechette",
+          "name": "Flechette Sabot",
+          "shortLabel": "Flechette",
+          "profile": "ap",
+          "payloadKind": "flechette",
+          "super": {
+            "vel": 435,
+            "massG": 24
+          },
+          "sub": {
+            "vel": 305,
+            "massG": 24
+          },
+          "kDrag": 0.0042,
+          "hullColor": "#334155",
+          "hullLight": "#94a3b8"
+        }
+      ]
+    },
+    "mg42": {
+      "id": "mg42",
+      "name": "MG 42",
+      "caliber": "7.92x57mm",
+      "defaultRpm": 1500,
+      "super": {
+        "vel": 755,
+        "massG": 12.8
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 14.5
+      },
+      "canSuppress": false,
+      "noSuppressReason": "Muzzle recoil booster cannot mount suppressor",
+      "allowWipes": false,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.25,
+      "hasBrake": true,
+      "ejectStyle": "brass762",
+      "canStyle": "none",
+      "recoilImpulse": 7.4,
+      "climbImpulse": 0.018,
+      "kDrag": 0.0008,
+      "thumpBaseHz": 148,
+      "tailDur": 0.27,
+      "actionType": "roller_locked_recoil",
+      "actionLabel": "Roller-Locked Short Recoil",
+      "caliberMm": 7.92,
+      "defaultBulletProfile": "spitzer"
+    },
+    "m134": {
+      "id": "m134",
+      "name": "M134 Minigun",
+      "caliber": "7.62x51mm",
+      "defaultRpm": 3000,
+      "super": {
+        "vel": 853,
+        "massG": 9.5
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 13
+      },
+      "canSuppress": false,
+      "noSuppressReason": "6 spinning rotary barrels cannot mount suppressor",
+      "allowWipes": false,
+      "isShotgun": false,
+      "isRotary": true,
+      "gasPressure": 1.3,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "none",
+      "recoilImpulse": 4,
+      "climbImpulse": 0.008,
+      "kDrag": 0.0008,
+      "thumpBaseHz": 168,
+      "tailDur": 0.2,
+      "actionType": "rotary_delinker",
+      "actionLabel": "Electric Rotary Delinker + Bolts",
+      "caliberMm": 7.62,
+      "defaultBulletProfile": "spitzer",
+      "ammoTypes": [
+        {
+          "id": "308_m80",
+          "name": "M80 147gr Ball",
+          "shortLabel": "M80 Ball",
+          "profile": "spitzer"
+        },
+        {
+          "id": "308_m993",
+          "name": "M993 Tungsten AP",
+          "shortLabel": "M993 AP",
+          "profile": "ap",
+          "tipColor": "#111827",
+          "velDeltaSuper": 65,
+          "massSuper": 8.2
+        },
+        {
+          "id": "308_m62",
+          "name": "M62 Tracer",
+          "shortLabel": "M62 Tracer",
+          "profile": "tracer",
+          "tipColor": "#ef4444",
+          "isTracer": true,
+          "massSuper": 9.2
+        }
+      ]
+    },
+    "g3": {
+      "id": "g3",
+      "name": "HK G3A3",
+      "caliber": "7.62x51mm",
+      "actionType": "roller_delayed",
+      "actionLabel": "Roller-Delayed Fluted Chamber",
+      "defaultRpm": 550,
+      "super": {
+        "vel": 800,
+        "massG": 9.5
+      },
+      "sub": {
+        "vel": 320,
+        "massG": 13
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.18,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "rifle",
+      "recoilImpulse": 7.8,
+      "climbImpulse": 0.032,
+      "kDrag": 0.0008,
+      "thumpBaseHz": 136,
+      "tailDur": 0.28,
+      "caliberMm": 7.62,
+      "defaultBulletProfile": "spitzer",
+      "ammoTypes": [
+        {
+          "id": "308_m80",
+          "name": "M80 147gr Ball",
+          "shortLabel": "M80 Ball",
+          "profile": "spitzer"
+        },
+        {
+          "id": "308_m993",
+          "name": "M993 Tungsten AP",
+          "shortLabel": "M993 AP",
+          "profile": "ap",
+          "tipColor": "#111827",
+          "velDeltaSuper": 65,
+          "massSuper": 8.2
+        },
+        {
+          "id": "308_m62",
+          "name": "M62 Tracer",
+          "shortLabel": "M62 Tracer",
+          "profile": "tracer",
+          "tipColor": "#ef4444",
+          "isTracer": true,
+          "massSuper": 9.2
+        }
+      ]
+    },
+    "famas": {
+      "id": "famas",
+      "name": "FAMAS F1",
+      "caliber": "5.56x45mm",
+      "actionType": "lever_delayed",
+      "actionLabel": "Lever-Delayed Blowback",
+      "defaultRpm": 1000,
+      "super": {
+        "vel": 930,
+        "massG": 3.6
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 4.5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.04,
+      "hasBrake": false,
+      "ejectStyle": "brass556",
+      "canStyle": "rifle",
+      "recoilImpulse": 4.6,
+      "climbImpulse": 0.017,
+      "kDrag": 0.00095,
+      "thumpBaseHz": 172,
+      "tailDur": 0.23,
+      "caliberMm": 5.56,
+      "defaultBulletProfile": "spitzer"
+    },
+    "welrod": {
+      "id": "welrod",
+      "name": "Welrod Mk IIA",
+      "caliber": ".32 ACP (7.65mm)",
+      "actionType": "bolt_action_pistol",
+      "actionLabel": "Locked Bolt-Action Integral Can",
+      "defaultRpm": 30,
+      "super": {
+        "vel": 235,
+        "massG": 4.7
+      },
+      "sub": {
+        "vel": 235,
+        "massG": 4.7
+      },
+      "subsonicOnly": true,
+      "subsonicReason": ".32 ACP through the ported Welrod barrel is inherently subsonic",
+      "canSuppress": true,
+      "allowWipes": true,
+      "integralSuppressor": true,
+      "integralReason": "Integral suppressor tube (permanent baffles + 3 rubber wipes)",
+      "isBoltAction": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.34,
+      "hasBrake": false,
+      "ejectStyle": "brass9",
+      "canStyle": "welrod",
+      "recoilImpulse": 2.2,
+      "climbImpulse": 0.008,
+      "kDrag": 0.0029,
+      "thumpBaseHz": 215,
+      "tailDur": 0.14,
+      "caliberMm": 7.65,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "32_fmj",
+          "name": "71gr FMJ RN",
+          "shortLabel": "FMJ RN",
+          "profile": "fmj_rn",
+          "subsonicOnly": true
+        },
+        {
+          "id": "32_lfn",
+          "name": "73gr Lead FN",
+          "shortLabel": "Lead FN",
+          "profile": "fn",
+          "leadNose": true,
+          "super": {
+            "vel": 225,
+            "massG": 4.7
+          },
+          "sub": {
+            "vel": 225,
+            "massG": 4.7
+          },
+          "subsonicOnly": true
+        },
+        {
+          "id": "32_wc",
+          "name": "73gr Wadcutter",
+          "shortLabel": "Wadcutter",
+          "profile": "wadcutter",
+          "leadNose": true,
+          "super": {
+            "vel": 218,
+            "massG": 4.7
+          },
+          "sub": {
+            "vel": 218,
+            "massG": 4.7
+          },
+          "subsonicOnly": true
+        }
+      ]
+    },
+    "kar98k": {
+      "id": "kar98k",
+      "name": "Mauser Kar98k",
+      "caliber": "7.92x57mm",
+      "actionType": "turn_bolt_mauser",
+      "actionLabel": "90° Front-Lug Controlled-Feed Bolt",
+      "defaultRpm": 25,
+      "super": {
+        "vel": 760,
+        "massG": 12.8
+      },
+      "sub": {
+        "vel": 320,
+        "massG": 14.5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isBoltAction": true,
+      "hasManualBoltSound": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.12,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "rifle",
+      "recoilImpulse": 8.2,
+      "climbImpulse": 0.03,
+      "kDrag": 0.00078,
+      "thumpBaseHz": 138,
+      "tailDur": 0.28,
+      "caliberMm": 7.92,
+      "defaultBulletProfile": "spitzer"
+    },
+    "lee_enfield": {
+      "id": "lee_enfield",
+      "name": "Lee-Enfield SMLE",
+      "caliber": ".303 British",
+      "actionType": "turn_bolt_rear_lug",
+      "actionLabel": "60° Rear-Lug Cock-on-Close Bolt",
+      "defaultRpm": 40,
+      "super": {
+        "vel": 744,
+        "massG": 11.3
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 13.5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isBoltAction": true,
+      "hasManualBoltSound": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.06,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "rifle",
+      "recoilImpulse": 7.6,
+      "climbImpulse": 0.028,
+      "kDrag": 0.00084,
+      "thumpBaseHz": 142,
+      "tailDur": 0.27,
+      "caliberMm": 7.7,
+      "defaultBulletProfile": "spitzer"
+    },
+    "k31": {
+      "id": "k31",
+      "name": "Schmidt-Rubin K31",
+      "caliber": "7.5x55mm Swiss",
+      "actionType": "straight_pull_bolt",
+      "actionLabel": "Helical-Cam Straight-Pull Bolt",
+      "defaultRpm": 50,
+      "super": {
+        "vel": 780,
+        "massG": 11.3
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 13
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isBoltAction": true,
+      "hasManualBoltSound": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.1,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "rifle",
+      "recoilImpulse": 7.8,
+      "climbImpulse": 0.027,
+      "kDrag": 0.00074,
+      "thumpBaseHz": 140,
+      "tailDur": 0.27,
+      "caliberMm": 7.5,
+      "defaultBulletProfile": "spitzer"
+    },
+    "maxim": {
+      "id": "maxim",
+      "name": "Maxim M1910 / MG 08",
+      "caliber": "7.62x54mmR",
+      "actionType": "maxim_toggle_recoil",
+      "actionLabel": "Water-Cooled Toggle-Lock Recoil",
+      "defaultRpm": 600,
+      "super": {
+        "vel": 820,
+        "massG": 9.6
+      },
+      "sub": {
+        "vel": 320,
+        "massG": 13
+      },
+      "canSuppress": false,
+      "noSuppressReason": "Water-cooled jacket & recoil booster cannot mount suppressor",
+      "allowWipes": false,
+      "hasWaterJacket": true,
+      "isBeltFed": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.24,
+      "hasBrake": true,
+      "ejectStyle": "brass762",
+      "canStyle": "none",
+      "recoilImpulse": 4.5,
+      "climbImpulse": 0.008,
+      "kDrag": 0.00078,
+      "thumpBaseHz": 132,
+      "tailDur": 0.28,
+      "caliberMm": 7.62,
+      "defaultBulletProfile": "spitzer"
+    },
+    "browning_m2": {
+      "id": "browning_m2",
+      "name": "Browning M2HB .50",
+      "caliber": "12.7x99mm NATO",
+      "actionType": "browning_short_recoil",
+      "actionLabel": "Short-Recoil Breech-Lock + Accelerator",
+      "defaultRpm": 500,
+      "super": {
+        "vel": 890,
+        "massG": 42.8
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 48
+      },
+      "canSuppress": true,
+      "allowWipes": false,
+      "noWipesReason": ".50 BMG blast pressure shreds rubber wipes",
+      "isBeltFed": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.55,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "heavy50",
+      "recoilImpulse": 9.8,
+      "climbImpulse": 0.014,
+      "kDrag": 0.00052,
+      "thumpBaseHz": 84,
+      "tailDur": 0.36,
+      "caliberMm": 12.7,
+      "defaultBulletProfile": "spitzer",
+      "ammoTypes": [
+        {
+          "id": "50_m33",
+          "name": "M33 Ball",
+          "shortLabel": "M33 Ball",
+          "profile": "spitzer"
+        },
+        {
+          "id": "50_m2ap",
+          "name": "M2 Black-Tip AP",
+          "shortLabel": "M2 AP",
+          "profile": "ap",
+          "tipColor": "#111827",
+          "super": {
+            "vel": 895,
+            "massG": 45.9
+          }
+        },
+        {
+          "id": "50_m17",
+          "name": "M17 Tracer",
+          "shortLabel": "M17 Tracer",
+          "profile": "tracer",
+          "tipColor": "#ef4444",
+          "isTracer": true,
+          "super": {
+            "vel": 885,
+            "massG": 41.7
+          }
+        },
+        {
+          "id": "50_mk211",
+          "name": "Mk 211 Raufoss",
+          "shortLabel": "Mk 211",
+          "profile": "ap",
+          "tipColor": "#22c55e",
+          "tipBand": "#e2e8f0",
+          "super": {
+            "vel": 900,
+            "massG": 43.5
+          },
+          "gasMult": 1.08
+        }
+      ]
+    },
+    "m249": {
+      "id": "m249",
+      "name": "FN M249 SAW",
+      "caliber": "5.56x45mm NATO",
+      "actionType": "open_bolt_piston_mg",
+      "actionLabel": "Open-Bolt Under-Barrel Gas Piston",
+      "defaultRpm": 800,
+      "super": {
+        "vel": 915,
+        "massG": 4
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 4.5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isBeltFed": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.06,
+      "hasBrake": false,
+      "ejectStyle": "brass556",
+      "canStyle": "rifle",
+      "recoilImpulse": 4.8,
+      "climbImpulse": 0.015,
+      "kDrag": 0.00095,
+      "thumpBaseHz": 164,
+      "tailDur": 0.24,
+      "caliberMm": 5.56,
+      "defaultBulletProfile": "spitzer"
+    },
+    "pkm": {
+      "id": "pkm",
+      "name": "PKM",
+      "caliber": "7.62x54mmR",
+      "actionType": "pkm_two_stage_feed",
+      "actionLabel": "Inverted Piston + 2-Stage Belt Pull",
+      "defaultRpm": 650,
+      "super": {
+        "vel": 825,
+        "massG": 9.6
+      },
+      "sub": {
+        "vel": 320,
+        "massG": 13
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isBeltFed": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.2,
+      "hasBrake": true,
+      "ejectStyle": "brass762",
+      "canStyle": "pbs1",
+      "recoilImpulse": 6.2,
+      "climbImpulse": 0.019,
+      "kDrag": 0.00078,
+      "thumpBaseHz": 140,
+      "tailDur": 0.28,
+      "caliberMm": 7.62,
+      "defaultBulletProfile": "spitzer"
+    },
+    "ppk": {
+      "id": "ppk",
+      "name": "Walther PPK",
+      "caliber": ".380 ACP",
+      "defaultRpm": 360,
+      "super": {
+        "vel": 295,
+        "massG": 6.2
+      },
+      "sub": {
+        "vel": 295,
+        "massG": 6.2
+      },
+      "subsonicOnly": true,
+      "subsonicReason": ".380 ACP from a compact pistol barrel is inherently subsonic",
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.44,
+      "hasBrake": false,
+      "ejectStyle": "brass9",
+      "canStyle": "pistol",
+      "recoilImpulse": 3.6,
+      "climbImpulse": 0.022,
+      "kDrag": 0.0022,
+      "thumpBaseHz": 215,
+      "tailDur": 0.14,
+      "actionType": "simple_blowback_pistol",
+      "actionLabel": "Fixed-Barrel Simple Blowback",
+      "caliberMm": 9,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "380_fmj",
+          "name": "95gr FMJ RN",
+          "shortLabel": "FMJ RN",
+          "profile": "fmj_rn",
+          "subsonicOnly": true
+        },
+        {
+          "id": "380_fn",
+          "name": "95gr Flat-Nose",
+          "shortLabel": "Flat-Nose",
+          "profile": "fn",
+          "leadNose": true,
+          "super": {
+            "vel": 282,
+            "massG": 6.2
+          },
+          "sub": {
+            "vel": 282,
+            "massG": 6.2
+          },
+          "subsonicOnly": true
+        },
+        {
+          "id": "380_jhp",
+          "name": "90gr JHP",
+          "shortLabel": "JHP",
+          "profile": "jhp",
+          "caseStyle": "nickel",
+          "super": {
+            "vel": 302,
+            "massG": 5.8
+          },
+          "sub": {
+            "vel": 302,
+            "massG": 5.8
+          },
+          "subsonicOnly": true
+        }
+      ]
+    },
+    "ruger_mk4": {
+      "id": "ruger_mk4",
+      "name": "Ruger Mark IV",
+      "caliber": ".22 LR",
+      "defaultRpm": 420,
+      "super": {
+        "vel": 315,
+        "massG": 2.6
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 2.6
+      },
+      "subsonicOnly": true,
+      "subsonicReason": "Standard .22 LR from a pistol barrel is inherently subsonic",
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.28,
+      "hasBrake": false,
+      "ejectStyle": "brass9",
+      "canStyle": "pistol",
+      "recoilImpulse": 1.8,
+      "climbImpulse": 0.01,
+      "kDrag": 0.0026,
+      "thumpBaseHz": 265,
+      "tailDur": 0.12,
+      "actionType": "tubular_blowback_pistol",
+      "actionLabel": "Tubular Fixed-Barrel Blowback",
+      "caliberMm": 5.6,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "22_lrn",
+          "name": "40gr Lead RN",
+          "shortLabel": "Lead RN",
+          "profile": "fmj_rn",
+          "leadNose": true,
+          "subsonicOnly": true
+        },
+        {
+          "id": "22_jhp",
+          "name": "36gr Copper JHP",
+          "shortLabel": "Copper JHP",
+          "profile": "jhp",
+          "super": {
+            "vel": 325,
+            "massG": 2.3
+          },
+          "sub": {
+            "vel": 325,
+            "massG": 2.3
+          },
+          "subsonicOnly": true
+        },
+        {
+          "id": "22_quiet",
+          "name": "45gr Quiet Sub",
+          "shortLabel": "Quiet Sub",
+          "profile": "fn",
+          "leadNose": true,
+          "super": {
+            "vel": 220,
+            "massG": 2.9
+          },
+          "sub": {
+            "vel": 220,
+            "massG": 2.9
+          },
+          "gasMult": 0.65,
+          "recoilMult": 0.72,
+          "subsonicOnly": true
+        }
+      ]
+    },
+    "sw_m29": {
+      "id": "sw_m29",
+      "name": "S&W Model 29",
+      "caliber": ".44 Magnum",
+      "defaultRpm": 180,
+      "super": {
+        "vel": 445,
+        "massG": 15.6
+      },
+      "sub": {
+        "vel": 305,
+        "massG": 19.4
+      },
+      "canSuppress": false,
+      "noSuppressReason": "Revolver cylinder-barrel gap vents high-pressure blast",
+      "allowWipes": false,
+      "isRevolver": true,
+      "hasCylinderGap": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.08,
+      "hasBrake": false,
+      "ejectStyle": "none",
+      "canStyle": "none",
+      "recoilImpulse": 9.4,
+      "climbImpulse": 0.056,
+      "kDrag": 0.0018,
+      "thumpBaseHz": 112,
+      "tailDur": 0.29,
+      "actionType": "revolver_da",
+      "actionLabel": "Double-Action Cylinder Revolver",
+      "caliberMm": 10.9,
+      "defaultBulletProfile": "soft_point",
+      "ammoTypes": [
+        {
+          "id": "44mag_jsp",
+          "name": ".44 Mag JSP",
+          "shortLabel": ".44 Mag JSP",
+          "caliberLabel": ".44 Magnum",
+          "profile": "soft_point",
+          "super": {
+            "vel": 445,
+            "massG": 15.6
+          },
+          "sub": {
+            "vel": 305,
+            "massG": 19.4
+          }
+        },
+        {
+          "id": "44mag_jhp",
+          "name": ".44 Mag JHP",
+          "shortLabel": ".44 Mag JHP",
+          "caliberLabel": ".44 Magnum",
+          "profile": "jhp",
+          "caseStyle": "nickel",
+          "super": {
+            "vel": 435,
+            "massG": 15.6
+          },
+          "sub": {
+            "vel": 300,
+            "massG": 19.4
+          }
+        },
+        {
+          "id": "44spl_lrn",
+          "name": ".44 Special LRN",
+          "shortLabel": ".44 Special",
+          "caliberLabel": ".44 Special",
+          "profile": "fmj_rn",
+          "leadNose": true,
+          "caseLenScale": 0.8,
+          "subsonicOnly": true,
+          "subsonicReason": ".44 Special 246gr LRN is inherently subsonic (< 343 m/s)",
+          "super": {
+            "vel": 245,
+            "massG": 15.9
+          },
+          "sub": {
+            "vel": 245,
+            "massG": 15.9
+          },
+          "gasMult": 0.65,
+          "recoilMult": 0.62
+        }
+      ]
+    },
+    "nagant_m1895": {
+      "id": "nagant_m1895",
+      "name": "Nagant M1895",
+      "caliber": "7.62x38mmR",
+      "defaultRpm": 150,
+      "super": {
+        "vel": 278,
+        "massG": 6.9
+      },
+      "sub": {
+        "vel": 278,
+        "massG": 6.9
+      },
+      "subsonicOnly": true,
+      "subsonicReason": "7.62x38mmR service load is inherently subsonic (< 343 m/s)",
+      "canSuppress": true,
+      "allowWipes": true,
+      "isRevolver": true,
+      "hasCylinderGap": false,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.42,
+      "hasBrake": false,
+      "ejectStyle": "none",
+      "canStyle": "pistol",
+      "recoilImpulse": 3.4,
+      "climbImpulse": 0.02,
+      "kDrag": 0.00235,
+      "thumpBaseHz": 208,
+      "tailDur": 0.16,
+      "actionType": "revolver_gas_seal",
+      "actionLabel": "Forward Gas-Seal Cylinder",
+      "caliberMm": 7.62,
+      "defaultBulletProfile": "fn",
+      "ammoTypes": [
+        {
+          "id": "762r_fn",
+          "name": "Service Flat-Nose",
+          "shortLabel": "7.62R FN",
+          "profile": "fn",
+          "subsonicOnly": true,
+          "super": {
+            "vel": 278,
+            "massG": 6.9
+          },
+          "sub": {
+            "vel": 278,
+            "massG": 6.9
+          }
+        },
+        {
+          "id": "762r_wc",
+          "name": "Target Wadcutter",
+          "shortLabel": "Wadcutter",
+          "profile": "wadcutter",
+          "leadNose": true,
+          "subsonicOnly": true,
+          "super": {
+            "vel": 245,
+            "massG": 7.5
+          },
+          "sub": {
+            "vel": 245,
+            "massG": 7.5
+          },
+          "gasMult": 0.88
+        }
+      ]
+    },
+    "thompson_m1a1": {
+      "id": "thompson_m1a1",
+      "name": "M1A1 Thompson",
+      "caliber": ".45 ACP",
+      "defaultRpm": 700,
+      "super": {
+        "vel": 285,
+        "massG": 14.9
+      },
+      "sub": {
+        "vel": 285,
+        "massG": 14.9
+      },
+      "subsonicOnly": true,
+      "subsonicReason": "Standard .45 ACP 230gr ball is inherently subsonic (< 343 m/s)",
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.56,
+      "hasBrake": false,
+      "ejectStyle": "brass45",
+      "canStyle": "smg",
+      "recoilImpulse": 4.8,
+      "climbImpulse": 0.017,
+      "kDrag": 0.00165,
+      "thumpBaseHz": 155,
+      "tailDur": 0.19,
+      "actionType": "open_bolt_blowback",
+      "actionLabel": "Open-Bolt Straight Blowback",
+      "caliberMm": 11.5,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "45_fmj",
+          "name": "230gr FMJ Ball",
+          "shortLabel": "FMJ Ball",
+          "profile": "fmj_rn",
+          "subsonicOnly": true
+        },
+        {
+          "id": "45_jhp",
+          "name": "230gr JHP",
+          "shortLabel": "JHP",
+          "profile": "jhp",
+          "caseStyle": "nickel",
+          "subsonicOnly": true
+        },
+        {
+          "id": "45_swc",
+          "name": "200gr Wadcutter",
+          "shortLabel": "LSWC",
+          "profile": "wadcutter",
+          "leadNose": true,
+          "massSub": 13,
+          "velDeltaSub": -10,
+          "subsonicOnly": true
+        }
+      ]
+    },
+    "mp40": {
+      "id": "mp40",
+      "name": "MP 40",
+      "caliber": "9x19mm",
+      "defaultRpm": 500,
+      "super": {
+        "vel": 395,
+        "massG": 7.5
+      },
+      "sub": {
+        "vel": 305,
+        "massG": 9.5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.62,
+      "hasBrake": false,
+      "ejectStyle": "brass9",
+      "canStyle": "smg",
+      "recoilImpulse": 4.2,
+      "climbImpulse": 0.014,
+      "kDrag": 0.00205,
+      "thumpBaseHz": 198,
+      "tailDur": 0.18,
+      "actionType": "open_bolt_blowback",
+      "actionLabel": "Open-Bolt Telescoping Guide",
+      "caliberMm": 9,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "9mm_fmj",
+          "name": "124gr FMJ RN",
+          "shortLabel": "FMJ RN",
+          "profile": "fmj_rn"
+        },
+        {
+          "id": "9mm_jhp",
+          "name": "124gr JHP",
+          "shortLabel": "JHP",
+          "profile": "jhp",
+          "caseStyle": "nickel",
+          "kDragMult": 1.08
+        },
+        {
+          "id": "9mm_ap",
+          "name": "7N21 Steel AP",
+          "shortLabel": "7N21 AP",
+          "profile": "ap",
+          "tipColor": "#111827",
+          "velDeltaSuper": 45,
+          "massSuper": 5.4,
+          "gasMult": 1.1
+        }
+      ]
+    },
+    "uzi": {
+      "id": "uzi",
+      "name": "IMI Uzi",
+      "caliber": "9x19mm",
+      "defaultRpm": 600,
+      "super": {
+        "vel": 400,
+        "massG": 7.5
+      },
+      "sub": {
+        "vel": 305,
+        "massG": 9.5
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.64,
+      "hasBrake": false,
+      "ejectStyle": "brass9",
+      "canStyle": "smg",
+      "recoilImpulse": 4.3,
+      "climbImpulse": 0.015,
+      "kDrag": 0.00205,
+      "thumpBaseHz": 196,
+      "tailDur": 0.18,
+      "actionType": "telescoping_open_bolt",
+      "actionLabel": "Telescoping Overhung Open Bolt",
+      "caliberMm": 9,
+      "defaultBulletProfile": "fmj_rn",
+      "ammoTypes": [
+        {
+          "id": "9mm_fmj",
+          "name": "124gr FMJ RN",
+          "shortLabel": "FMJ RN",
+          "profile": "fmj_rn"
+        },
+        {
+          "id": "9mm_jhp",
+          "name": "124gr JHP",
+          "shortLabel": "JHP",
+          "profile": "jhp",
+          "caseStyle": "nickel",
+          "kDragMult": 1.08
+        },
+        {
+          "id": "9mm_ap",
+          "name": "7N21 Steel AP",
+          "shortLabel": "7N21 AP",
+          "profile": "ap",
+          "tipColor": "#111827",
+          "velDeltaSuper": 45,
+          "massSuper": 5.4,
+          "gasMult": 1.1
+        }
+      ]
+    },
+    "p90": {
+      "id": "p90",
+      "name": "FN P90",
+      "caliber": "5.7x28mm",
+      "defaultRpm": 900,
+      "super": {
+        "vel": 715,
+        "massG": 2
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 3.6
+      },
+      "canSuppress": true,
+      "allowWipes": true,
+      "ejectDown": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.72,
+      "hasBrake": true,
+      "ejectStyle": "brass556",
+      "canStyle": "smg",
+      "recoilImpulse": 3.2,
+      "climbImpulse": 0.009,
+      "kDrag": 0.00118,
+      "thumpBaseHz": 225,
+      "tailDur": 0.19,
+      "actionType": "straight_blowback_p90",
+      "actionLabel": "90° Spiral Feed + Bottom Eject Blowback",
+      "caliberMm": 5.7,
+      "defaultBulletProfile": "ap",
+      "ammoTypes": [
+        {
+          "id": "57_ss190",
+          "name": "SS190 Duty AP",
+          "shortLabel": "SS190 AP",
+          "profile": "ap",
+          "tipColor": "#111827"
+        },
+        {
+          "id": "57_ss197",
+          "name": "SS197SR V-Max",
+          "shortLabel": "SS197 V-Max",
+          "profile": "jhp",
+          "tipColor": "#38bdf8",
+          "super": {
+            "vel": 610,
+            "massG": 2.6
+          },
+          "sub": {
+            "vel": 305,
+            "massG": 3.4
+          }
+        },
+        {
+          "id": "57_sb193",
+          "name": "SB193 Subsonic",
+          "shortLabel": "SB193 Sub",
+          "profile": "fmj_rn",
+          "tipColor": "#f8fafc",
+          "subsonicOnly": true,
+          "subsonicReason": "5.7x28mm SB193 55gr is a dedicated subsonic load (< 343 m/s)",
+          "super": {
+            "vel": 305,
+            "massG": 3.6
+          },
+          "sub": {
+            "vel": 305,
+            "massG": 3.6
+          },
+          "gasMult": 0.72
+        }
+      ]
+    },
+    "rem_model8": {
+      "id": "rem_model8",
+      "name": "Remington Model 8",
+      "caliber": ".35 Remington",
+      "defaultRpm": 260,
+      "super": {
+        "vel": 665,
+        "massG": 13
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 14.3
+      },
+      "canSuppress": true,
+      "allowWipes": false,
+      "noWipesReason": "Reciprocating long-recoil .35 barrel requires rigid baffles only",
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.96,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "rifle",
+      "recoilImpulse": 7.2,
+      "climbImpulse": 0.024,
+      "kDrag": 0.00122,
+      "thumpBaseHz": 138,
+      "tailDur": 0.26,
+      "actionType": "long_recoil_rifle",
+      "actionLabel": "Long-Recoil Shrouded Barrel",
+      "caliberMm": 9.1,
+      "defaultBulletProfile": "soft_point"
+    },
+    "johnson_m1941": {
+      "id": "johnson_m1941",
+      "name": "M1941 Johnson Rifle",
+      "caliber": ".30-06 Springfield",
+      "defaultRpm": 300,
+      "super": {
+        "vel": 855,
+        "massG": 9.7
+      },
+      "sub": {
+        "vel": 320,
+        "massG": 14.3
+      },
+      "canSuppress": true,
+      "allowWipes": false,
+      "noWipesReason": "Short-recoil .30-06 barrel shreds wipes (baffles only)",
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.18,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "rifle",
+      "recoilImpulse": 8.6,
+      "climbImpulse": 0.028,
+      "kDrag": 0.00072,
+      "thumpBaseHz": 128,
+      "tailDur": 0.29,
+      "actionType": "short_recoil_rotary_mag",
+      "actionLabel": "Short-Recoil 8-Lug + Rotary Drum",
+      "caliberMm": 7.62,
+      "defaultBulletProfile": "spitzer"
+    },
+    "m1_garand": {
+      "id": "m1_garand",
+      "name": "M1 Garand",
+      "caliber": ".30-06 Springfield",
+      "defaultRpm": 300,
+      "super": {
+        "vel": 853,
+        "massG": 9.7
+      },
+      "sub": {
+        "vel": 320,
+        "massG": 14.3
+      },
+      "canSuppress": true,
+      "allowWipes": false,
+      "noWipesReason": "Full-power .30-06 rifle blast shreds wipes",
+      "hasGarandPing": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.18,
+      "hasBrake": false,
+      "ejectStyle": "brass762",
+      "canStyle": "rifle",
+      "recoilImpulse": 8.8,
+      "climbImpulse": 0.03,
+      "kDrag": 0.00072,
+      "thumpBaseHz": 126,
+      "tailDur": 0.29,
+      "actionType": "garand_enbloc_piston",
+      "actionLabel": "Long-Stroke Op-Rod + 8rd En-Bloc",
+      "caliberMm": 7.62,
+      "defaultBulletProfile": "spitzer"
+    },
+    "g11": {
+      "id": "g11",
+      "name": "HK G11 K2",
+      "caliber": "4.73x33mm Caseless",
+      "defaultRpm": 460,
+      "burstRpm": 2100,
+      "burstCount": 3,
+      "super": {
+        "vel": 930,
+        "massG": 3.4
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 4.5
+      },
+      "canSuppress": true,
+      "allowWipes": false,
+      "noWipesReason": "4.73mm caseless hyperburst pressure shreds wipes",
+      "isCaseless": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.02,
+      "hasBrake": false,
+      "ejectStyle": "none",
+      "canStyle": "rifle",
+      "recoilImpulse": 3.9,
+      "climbImpulse": 0.01,
+      "kDrag": 0.0009,
+      "thumpBaseHz": 188,
+      "tailDur": 0.21,
+      "actionType": "rotary_caseless",
+      "actionLabel": "90° Rotary Caseless Cradle",
+      "caliberMm": 4.73,
+      "defaultBulletProfile": "spitzer"
+    },
+    "an94": {
+      "id": "an94",
+      "name": "AN-94 Abakan",
+      "caliber": "5.45x39mm",
+      "defaultRpm": 600,
+      "burstRpm": 1800,
+      "burstCount": 2,
+      "super": {
+        "vel": 900,
+        "massG": 3.4
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 4.8
+      },
+      "canSuppress": true,
+      "allowWipes": false,
+      "noWipesReason": "High-velocity 5.45mm hyperburst shreds wipes",
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 0.98,
+      "hasBrake": true,
+      "ejectStyle": "brass556",
+      "canStyle": "pbs1",
+      "recoilImpulse": 4.4,
+      "climbImpulse": 0.011,
+      "kDrag": 0.00092,
+      "thumpBaseHz": 178,
+      "tailDur": 0.23,
+      "actionType": "pulley_hyperburst",
+      "actionLabel": "Cable-Pulley Shifted-Pulse Hyperburst",
+      "caliberMm": 5.45,
+      "defaultBulletProfile": "spitzer"
+    },
+    "auto5": {
+      "id": "auto5",
+      "name": "Browning Auto-5",
+      "caliber": "12 Gauge",
+      "defaultRpm": 240,
+      "super": {
+        "vel": 404,
+        "massG": 32
+      },
+      "sub": {
+        "vel": 290,
+        "massG": 35
+      },
+      "canSuppress": true,
+      "allowWipes": false,
+      "noWipesReason": "12ga buckshot & heavy-load long-recoil setting require baffles only",
+      "isShotgun": true,
+      "isRotary": false,
+      "gasPressure": 1.24,
+      "hasBrake": false,
+      "ejectStyle": "shell12",
+      "canStyle": "shotgun",
+      "recoilImpulse": 10.6,
+      "climbImpulse": 0.044,
+      "kDrag": 0.0135,
+      "thumpBaseHz": 78,
+      "tailDur": 0.34,
+      "actionType": "long_recoil_shotgun",
+      "actionLabel": "Long-Recoil Barrel & Friction Ring",
+      "caliberMm": 18.5,
+      "defaultBulletProfile": "fn",
+      "ammoTypes": [
+        {
+          "id": "buckshot",
+          "name": "00 Buckshot",
+          "shortLabel": "00 Buck",
+          "profile": "fn",
+          "payloadKind": "buckshot",
+          "hullColor": "#dc2626",
+          "hullLight": "#f87171"
+        },
+        {
+          "id": "slug",
+          "name": "1oz Rifled Slug",
+          "shortLabel": "1oz Slug",
+          "profile": "fn",
+          "payloadKind": "slug",
+          "super": {
+            "vel": 440,
+            "massG": 28.4
+          },
+          "sub": {
+            "vel": 300,
+            "massG": 28.4
+          },
+          "kDrag": 0.0052,
+          "hullColor": "#15803d",
+          "hullLight": "#4ade80"
+        },
+        {
+          "id": "birdshot",
+          "name": "Birdshot #7.5",
+          "shortLabel": "Birdshot",
+          "profile": "fmj_rn",
+          "payloadKind": "birdshot",
+          "super": {
+            "vel": 390,
+            "massG": 28
+          },
+          "sub": {
+            "vel": 285,
+            "massG": 28
+          },
+          "kDrag": 0.0145,
+          "hullColor": "#ca8a04",
+          "hullLight": "#facc15"
+        },
+        {
+          "id": "flechette",
+          "name": "Flechette Sabot",
+          "shortLabel": "Flechette",
+          "profile": "ap",
+          "payloadKind": "flechette",
+          "super": {
+            "vel": 435,
+            "massG": 24
+          },
+          "sub": {
+            "vel": 305,
+            "massG": 24
+          },
+          "kDrag": 0.0042,
+          "hullColor": "#334155",
+          "hullLight": "#94a3b8"
+        }
+      ]
+    },
+    "chauchat": {
+      "id": "chauchat",
+      "name": "Chauchat CSRG 1915",
+      "caliber": "8mm Lebel",
+      "defaultRpm": 240,
+      "super": {
+        "vel": 710,
+        "massG": 12.8
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 14
+      },
+      "canSuppress": false,
+      "noSuppressReason": "Long-recoil flash-cone radiator muzzle cannot mount suppressor",
+      "allowWipes": false,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.12,
+      "hasBrake": true,
+      "ejectStyle": "brass762",
+      "canStyle": "none",
+      "recoilImpulse": 7.4,
+      "climbImpulse": 0.022,
+      "kDrag": 0.00078,
+      "thumpBaseHz": 130,
+      "tailDur": 0.29,
+      "actionType": "long_recoil_rifle",
+      "actionLabel": "Long-Recoil Rotating Bolt + Radiator",
+      "caliberMm": 8,
+      "defaultBulletProfile": "spitzer"
+    },
+    "mg34": {
+      "id": "mg34",
+      "name": "MG 34",
+      "caliber": "7.92x57mm",
+      "defaultRpm": 850,
+      "super": {
+        "vel": 755,
+        "massG": 12.8
+      },
+      "sub": {
+        "vel": 315,
+        "massG": 14.5
+      },
+      "canSuppress": false,
+      "noSuppressReason": "Reciprocating short-recoil barrel booster cannot mount suppressor",
+      "allowWipes": false,
+      "isBeltFed": true,
+      "isShotgun": false,
+      "isRotary": false,
+      "gasPressure": 1.24,
+      "hasBrake": true,
+      "ejectStyle": "brass762",
+      "canStyle": "none",
+      "recoilImpulse": 6.8,
+      "climbImpulse": 0.017,
+      "kDrag": 0.0008,
+      "thumpBaseHz": 142,
+      "tailDur": 0.28,
+      "actionType": "short_recoil_rotary_mg",
+      "actionLabel": "Short-Recoil Cammed Rotating Bolt",
+      "caliberMm": 7.92,
+      "defaultBulletProfile": "spitzer"
+    }
+  },
+  "groups": [
+    {
+      "label": "Historic & Manual",
+      "ids": [
+        "flintlock",
+        "sharps",
+        "win1894"
+      ]
+    },
+    {
+      "label": "Bolt-Action Rifles",
+      "ids": [
+        "kar98k",
+        "lee_enfield",
+        "k31"
+      ]
+    },
+    {
+      "label": "Pistols & Revolvers",
+      "ids": [
+        "welrod",
+        "ppk",
+        "ruger_mk4",
+        "luger",
+        "g19",
+        "m1911",
+        "sw_m29",
+        "nagant_m1895"
+      ]
+    },
+    {
+      "label": "Simple Blowback SMGs & PDWs",
+      "ids": [
+        "thompson_m1a1",
+        "mp40",
+        "uzi",
+        "p90"
+      ]
+    },
+    {
+      "label": "Delayed Blowback",
+      "ids": [
+        "mp5",
+        "g3",
+        "famas"
+      ]
+    },
+    {
+      "label": "Recoil & Service Rifles",
+      "ids": [
+        "rem_model8",
+        "johnson_m1941",
+        "m1_garand",
+        "m4a1",
+        "ak47",
+        "vector"
+      ]
+    },
+    {
+      "label": "Hyperburst & Caseless",
+      "ids": [
+        "g11",
+        "an94"
+      ]
+    },
+    {
+      "label": "Shotguns",
+      "ids": [
+        "auto5",
+        "benelli_m4",
+        "aa12"
+      ]
+    },
+    {
+      "label": "Machine Guns & Rotary",
+      "ids": [
+        "chauchat",
+        "maxim",
+        "mg34",
+        "mg42",
+        "browning_m2",
+        "m249",
+        "pkm",
+        "m134"
+      ]
+    }
+  ]
+}

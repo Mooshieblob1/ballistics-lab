@@ -1,0 +1,38 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const build_soft_limiter_curve: () => [number, number];
+export const clamp_rpm: (a: number) => number;
+export const clamp_volume: (a: number) => number;
+export const clamp_wipe_integrity: (a: number) => number;
+export const compute_acoustic_rpm: (a: number, b: number, c: number, d: number) => number;
+export const compute_ballistics: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+export const compute_burst_step_rpm: (a: number, b: number, c: number) => [number, number, number];
+export const compute_cycle_readiness: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const compute_floating_carriage_frac: (a: any) => [number, number, number];
+export const compute_next_ready_time: (a: number, b: number, c: number) => number;
+export const compute_rate_scaling: (a: number, b: number) => [number, number, number];
+export const compute_shot_audio_params: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: any) => [number, number, number];
+export const compute_suppression_metrics: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
+export const compute_wipe_wear_per_shot: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number];
+export const deplete_wet_fluid: (a: number, b: number) => number;
+export const erode_wipe_integrity: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number];
+export const get_gun_scale_for_range: (a: number, b: number) => number;
+export const get_sim_constants: () => [number, number, number];
+export const get_weapon_catalog: () => [number, number, number];
+export const is_inherently_subsonic: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const is_wipe_incompatible_ammo: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const resolve_active_cycle: (a: number, b: any, c: number, d: number, e: number) => [number, number, number];
+export const resolve_ammo_mode: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+export const resolve_suppressor_mode: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+export const rpm_to_slider: (a: number) => number;
+export const slider_to_rpm: (a: number) => number;
+export const transform_muzzle_point: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __wbindgen_exn_store: (a: number) => void;
+export const __externref_table_alloc: () => number;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __externref_table_dealloc: (a: number) => void;
+export const __wbindgen_start: () => void;
