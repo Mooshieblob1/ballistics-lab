@@ -1,3 +1,6 @@
+use crate::fluid::{
+    BLAST_STRIDE, DEFAULT_GRID_H, DEFAULT_GRID_W, FluidSim, GAS_STRIDE, JET_STRIDE,
+};
 use crate::physics::{
     self, LIMITER_CEILING, LIMITER_CURVE_SIZE, SPEED_OF_SOUND,
 };
@@ -218,4 +221,75 @@ fn soft_limiter_stays_under_ceiling() {
     assert_eq!(curve[mid], 0.0);
     let max_abs = curve.iter().fold(0.0_f32, |acc, v| acc.max(v.abs()));
     assert!((max_abs as f64) <= LIMITER_CEILING);
+}
+
+#[test]
+fn fluid_sim_schlieren_waves_and_flat_buffers() {
+    let mut sim = FluidSim::new(DEFAULT_GRID_W as u32, DEFAULT_GRID_H as u32);
+    sim.set_domain(760.0, 310.0);
+    assert!(!sim.is_active());
+    assert_eq!(sim.grid_width(), DEFAULT_GRID_W as u32);
+    assert_eq!(sim.grid_height(), DEFAULT_GRID_H as u32);
+    assert_eq!(sim.gas_particle_stride(), GAS_STRIDE);
+    assert_eq!(sim.blast_wave_stride(), BLAST_STRIDE);
+    assert_eq!(sim.muzzle_jet_stride(), JET_STRIDE);
+
+    // Emit unsuppressed rifle muzzle exit
+    sim.emit_muzzle_exit(
+        180.0, 155.0, 0.0, 0.9, 1.0, 1.0, 0.0, false, true, false, 3430.0, 0.0, 1.0,
+    );
+    assert!(sim.is_active());
+    assert!(sim.gas_particles_len() >= 9);
+    assert_eq!(sim.blast_waves_len(), 1);
+    assert_eq!(sim.muzzle_jets_len(), 1);
+
+    for _ in 0..18 {
+        sim.inject_bullet_wake(300.0, 155.0, 9100.0, 0.0, 2.65, 5.56, true, 0.016);
+        sim.inject_thermal_shimmer(90.0, 148.0, 180.0, 148.0, 0.7, 0.016);
+        sim.step(0.016, 0.016, 1.0, 3430.0);
+    }
+
+    assert!(sim.is_active());
+    assert!(sim.active_energy() > 0.01 && sim.active_energy().is_finite());
+
+    // Schlieren knife-edge render produces bright crests and dark troughs with non-zero contrast
+    sim.render_field(true, false);
+    let rgba = unsafe { std::slice::from_raw_parts(sim.rgba_ptr(), sim.rgba_len()) };
+    let mut non_zero_alpha = 0usize;
+    let mut min_luma = 255_u8;
+    let mut max_luma = 0_u8;
+    for px in rgba.chunks_exact(4) {
+        if px[3] > 24 {
+            non_zero_alpha += 1;
+            let luma = ((px[0] as u16 + px[1] as u16 + px[2] as u16) / 3) as u8;
+            min_luma = min_luma.min(luma);
+            max_luma = max_luma.max(luma);
+        }
+    }
+    assert!(non_zero_alpha > 120, "expected visible Schlieren pixels");
+    assert!(max_luma - min_luma >= 60, "expected high Schlieren knife-edge contrast");
+
+    // Normal mode render succeeds without NaNs
+    sim.render_field(false, false);
+    assert!(unsafe { std::slice::from_raw_parts(sim.rgba_ptr(), sim.rgba_len()) }
+        .chunks_exact(4)
+        .any(|px| px[3] > 15));
+
+    // Rapid fire stress test (M134 6000 RPM cadence): all flat buffers remain finite
+    for _ in 0..80 {
+        sim.emit_muzzle_exit(
+            180.0, 155.0, 0.02, 0.85, 1.1, 1.0, 0.0, false, false, false, 3430.0, 0.0, 1.0,
+        );
+        sim.step(0.01, 0.01, 1.0, 3430.0);
+    }
+    let gp_slice = unsafe {
+        std::slice::from_raw_parts(sim.gas_particles_ptr(), sim.gas_particles_len() * GAS_STRIDE)
+    };
+    assert!(gp_slice.iter().all(|v| v.is_finite()));
+
+    sim.reset();
+    assert!(!sim.is_active());
+    assert_eq!(sim.gas_particles_len(), 0);
+    assert_eq!(sim.blast_waves_len(), 0);
+    assert_eq!(sim.muzzle_jets_len(), 0);
 }

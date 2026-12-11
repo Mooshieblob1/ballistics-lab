@@ -1,6 +1,9 @@
+pub mod fluid;
 pub mod physics;
 pub mod types;
 pub mod weapons;
+
+pub use fluid::FluidSim;
 
 #[cfg(test)]
 mod tests;

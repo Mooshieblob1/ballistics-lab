@@ -184,7 +184,7 @@ try {
     const ctx = {
       fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '12px monospace',
       textAlign: 'left', textBaseline: 'top', globalAlpha: 1, lineCap: 'butt', lineJoin: 'miter',
-      shadowColor: 'transparent', shadowBlur: 0,
+      shadowColor: 'transparent', shadowBlur: 0, imageSmoothingEnabled: true,
       save: () => { saveDepth++; },
       restore: () => { saveDepth--; if (saveDepth < 0) throw new Error('restore without save'); },
       setTransform: (...a) => checkNums(a, 'setTransform'),
@@ -883,6 +883,81 @@ try {
   ctrl.state.wipeIntegrity = 0;
   assert(ctrl.getViewModel().physicsStatus.includes('louder than Baffles-only'));
 
+  // ============================================================
+  // 9. Rust WASM 2D Fluid, Acoustic Wave, Schlieren & Flat-Buffer Views
+  // ============================================================
+  const fluidField = ctrl.visualizer.fluidField;
+  const wasmBuf = harness.getWasmMemory().buffer;
+
+  // Fire across supersonic rifle, wet suppressed pistol, black-powder musket, cylinder gap, and 6000 RPM M134
+  let schlierenContrast = 0;
+  for (const scenario of [
+    { id: 'm4a1', supp: 'none', ammo: 'super', wet: 'dry', shots: 1, burst: false },
+    { id: 'welrod', supp: 'baffles_wipes', ammo: 'sub', wet: 'wet', shots: 1, burst: false },
+    { id: 'flintlock', supp: 'none', ammo: 'super', wet: 'dry', shots: 1, burst: false },
+    { id: 'sw_m29', supp: 'none', ammo: 'super', wet: 'dry', shots: 1, burst: false },
+    { id: 'm134', supp: 'none', ammo: 'super', wet: 'dry', shots: 5, burst: true }
+  ]) {
+    resetWeapon(scenario.id);
+    ctrl.visualizer.resetStats();
+    assert.strictEqual(fluidField.isActive(), false);
+    ctrl.setSuppressorMode(scenario.supp);
+    ctrl.setWipeWetMode(scenario.wet);
+    ctrl.setAmmoMode(scenario.ammo);
+    if (scenario.burst) {
+      ctrl.beginHoldFire();
+      advanceReal(0.11, 0.005);
+      ctrl.endHoldFire();
+    } else {
+      ctrl.triggerSingle();
+      advanceReal(0.06, 0.005);
+    }
+
+    assert.strictEqual(fluidField.isActive(), true, `Expected fluidField active on ${scenario.id}`);
+    assert(fluidField.activeEnergy() > 0 && Number.isFinite(fluidField.activeEnergy()));
+
+    const gasView = fluidField.getGasParticlesView();
+    const blastView = fluidField.getBlastWavesView();
+    const jetView = fluidField.getMuzzleJetsView();
+    assert(gasView.count > 0, `Expected flat gas particles on ${scenario.id}`);
+    assert(blastView.count > 0, `Expected flat blast waves on ${scenario.id}`);
+    assert.strictEqual(gasView.data.buffer, wasmBuf, 'gasView must share WebAssembly.Memory ArrayBuffer (zero copy)');
+    assert.strictEqual(blastView.data.buffer, wasmBuf, 'blastView must share WebAssembly.Memory ArrayBuffer (zero copy)');
+    assert.strictEqual(jetView.data.buffer, wasmBuf, 'jetView must share WebAssembly.Memory ArrayBuffer (zero copy)');
+
+    for (const slice of [gasView, blastView, jetView]) {
+      for (let i = 0; i < slice.count * slice.stride; i++) {
+        assert(Number.isFinite(slice.data[i]), `Non-finite float in WASM fluid slice on ${scenario.id}`);
+      }
+    }
+
+    const rgbaSchlieren = fluidField.renderField(true, false);
+    assert(rgbaSchlieren && rgbaSchlieren.buffer === wasmBuf, 'rgbaView must share WebAssembly.Memory ArrayBuffer');
+    let nonZeroSchlieren = 0;
+    let minLuma = 255;
+    let maxLuma = 0;
+    for (let pIdx = 0; pIdx < rgbaSchlieren.length; pIdx += 4) {
+      if (rgbaSchlieren[pIdx + 3] > 20) {
+        nonZeroSchlieren++;
+        const luma = (rgbaSchlieren[pIdx] + rgbaSchlieren[pIdx + 1] + rgbaSchlieren[pIdx + 2]) / 3;
+        if (luma < minLuma) minLuma = luma;
+        if (luma > maxLuma) maxLuma = luma;
+      }
+    }
+    assert(nonZeroSchlieren > 40, `Expected visible Schlieren pixels on ${scenario.id}`);
+    schlierenContrast = Math.max(schlierenContrast, Math.round(maxLuma - minLuma));
+    assert(maxLuma - minLuma >= 60, `Expected strong Schlieren optical contrast on ${scenario.id}, got ${maxLuma - minLuma}`);
+
+    const rgbaNormal = fluidField.renderField(false, false);
+    assert(rgbaNormal && rgbaNormal.some((_, idx) => idx % 4 === 3 && rgbaNormal[idx] > 10), `Expected volumetric normal fluid pixels on ${scenario.id}`);
+  }
+
+  ctrl.visualizer.resetStats();
+  assert.strictEqual(fluidField.isActive(), false);
+  assert.strictEqual(fluidField.getGasParticlesView().count, 0);
+  assert.strictEqual(fluidField.getBlastWavesView().count, 0);
+  assert.strictEqual(fluidField.getMuzzleJetsView().count, 0);
+
   ctrl.detachRenderers();
 
   console.log(JSON.stringify({
@@ -891,6 +966,8 @@ try {
     cssBundles: cssBundles.length,
     wasmBundles: wasmBundles.length,
     wasmBytes,
+    fluidGrid: `${fluidField.gridWidth}x${fluidField.gridHeight}`,
+    schlierenContrast,
     weaponsCount: allIds.length,
     renderPasses,
     mobilePasses,

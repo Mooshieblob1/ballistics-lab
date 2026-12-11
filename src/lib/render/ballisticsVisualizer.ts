@@ -12,11 +12,8 @@ import type { ThemePalette } from '$lib/theme/palette.js';
 import { getThemePalette } from '$lib/theme/palette.js';
 import type {
   BarrelPose,
-  BlastWave,
   BulletVisual,
   CasingVisual,
-  GasParticle,
-  MuzzleJet,
   OutputMonitorSample,
   QueuedShotEvent,
   SimStateSnapshot,
@@ -24,6 +21,12 @@ import type {
   VisualizerGeometry,
   WadVisual
 } from '$lib/render/types.js';
+import {
+  GAS_KIND_BLACK_POWDER,
+  GAS_KIND_PROPELLANT,
+  GAS_KIND_STEAM,
+  WasmFluidField
+} from '$lib/wasm/fluidField.js';
 import {
   clampWipeIntegrity,
   computeBallistics,
@@ -51,9 +54,7 @@ export class BallisticsVisualizer {
   bullets: BulletVisual[] = [];
   wads: WadVisual[] = [];
   casings: CasingVisual[] = [];
-  gasParticles: GasParticle[] = [];
-  blastWaves: BlastWave[] = [];
-  muzzleJets: MuzzleJet[] = [];
+  fluidField: WasmFluidField;
 
   chambers: SuppressorChamberState[] = [];
   wipeFlex = 0;
@@ -93,6 +94,8 @@ export class BallisticsVisualizer {
     this.getState = getState;
     this.palette = getThemePalette();
     this.dpr = (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1;
+    this.fluidField = new WasmFluidField();
+    this.fluidField.setDomain(this.width, this.height);
     for (let i = 0; i < 6; i++) {
       this.chambers.push({ pressure: 0, temp: 0, swirl: 0 });
     }
@@ -108,6 +111,7 @@ export class BallisticsVisualizer {
       window.removeEventListener('resize', this._resizeHandler);
       this._resizeHandler = null;
     }
+    this.fluidField.dispose();
   }
 
     _setupResize(): void {
@@ -119,6 +123,7 @@ export class BallisticsVisualizer {
         this.dpr = Math.min(2.5, window.devicePixelRatio || 1);
         this.canvas.width = Math.round(this.width * this.dpr);
         this.canvas.height = Math.round(this.height * this.dpr);
+        this.fluidField.setDomain(this.width, this.height);
         this.draw(0);
       };
 
@@ -189,9 +194,7 @@ export class BallisticsVisualizer {
       this.bullets.length = 0;
       this.wads.length = 0;
       this.casings.length = 0;
-      this.gasParticles.length = 0;
-      this.blastWaves.length = 0;
-      this.muzzleJets.length = 0;
+      this.fluidField.reset();
       this.barrelHeat = 0;
       this.canHeat = 0;
       this.resetRecoil();
@@ -352,8 +355,6 @@ export class BallisticsVisualizer {
       const s = geom.s;
       const bAng = Number.isFinite(boreAngle) ? boreAngle : 0;
       const ts = Math.max(0.002, Number(timeScale) || 1);
-      const tsPower = Math.pow(ts, 0.75);
-      const tsBoost = 1 / tsPower;
       const subChargeFactor = ball.isSupersonic
         ? 1.0
         : (weapon.canStyle === 'pistol' || weapon.canStyle === 'smg' || weapon.canStyle === 'welrod' ? 0.88 : weapon.isShotgun ? 0.84 : 0.74);
@@ -361,96 +362,24 @@ export class BallisticsVisualizer {
       const wetFrac = supp.wetFrac || 0;
       const frpVisualBoost = supp.mode !== 'none' ? (1.0 + 0.9 * o2 * (1 - 0.85 * wetFrac)) : 1.0;
       const jetStrength = weapon.gasPressure * subChargeFactor * supp.gasEscape * frpVisualBoost * (1 - 0.55 * wetFrac);
-
-      // 1. Precursor bore air puff
-      if (this.gasParticles.length < 180) {
-        const pSpeed = 240 * (0.5 + 0.5 * supp.gasEscape) * tsBoost;
-        const pCos = Math.cos(bAng);
-        const pSin = Math.sin(bAng);
-        this.gasParticles.push({
-          x: exitX + pCos * (10 + pSpeed * simAge * 0.25),
-          y: exitY + pSin * (10 + pSpeed * simAge * 0.25),
-          vx: pCos * pSpeed,
-          vy: pSin * pSpeed + (Math.random() - 0.5) * 20 * tsBoost,
-          r: 5 * s,
-          grow: 32 * s * tsBoost,
-          heat: 0.15,
-          alpha: 0.25,
-          life: 1.0,
-          maxLife: Math.max(0.003, 0.24 * tsPower),
-          dragRate: 3.4 * tsBoost,
-          precursor: true
-        });
-      }
-
-      // 2. Mach-1 Expanding Blast Wave (exact 343 m/s on the range ruler)
-      if (this.blastWaves.length >= 24) this.blastWaves.shift();
       const cVisual = getSimConstants().speedOfSound * geom.pxPerMeter;
-      const maxRadius = this.width * 0.78;
-      const startRadius = Math.max(2, cVisual * simAge);
-      this.blastWaves.push({
-        x: exitX,
-        y: exitY,
-        r: startRadius,
-        speed: cVisual,
-        maxRadius: maxRadius,
-        intensity: Math.min(1, 0.2 + 0.8 * jetStrength),
-        life: Math.max(0, 1 - startRadius / maxRadius)
-      });
 
-      // 3. Underexpanded Supersonic Muzzle Jet & Shock Diamonds (also captures Subsonic flash & FRP flash)
-      const jetMaxLife = Math.max(0.0025, 0.036 * tsPower);
-      if (simAge < jetMaxLife * 1.4 && jetStrength > 0.04) {
-        if (this.muzzleJets.length >= 10) this.muzzleJets.shift();
-        this.muzzleJets.push({
-          x: exitX,
-          y: exitY,
-          strength: jetStrength,
-          hasBrake: weapon.hasBrake && supp.mode === 'none',
-          rot: bAng + (Math.random() - 0.5) * 0.1,
-          life: 1.0,
-          maxLife: jetMaxLife
-        });
-      }
-
-      // 4. Turbulent Propellant Gas Plume (jet + vortex mushroom + black-powder smoke + wet ablative steam)
-      const isBlackPowder = Boolean(weapon.isBlackPowder);
-      const isWet = wetFrac > 0.05;
-      const puffCount = isBlackPowder ? 18 : isWet ? 7 : (supp.mode === 'none' ? 8 : supp.mode === 'baffles' ? 4 : 2);
-      for (let i = 0; i < puffCount; i++) {
-        if (this.gasParticles.length >= 180) this.gasParticles.shift();
-        const isBrakeVent = weapon.hasBrake && supp.mode === 'none' && i < 2;
-        const steamPuff = isWet && i >= 1;
-        const angle = bAng + (isBrakeVent
-          ? (i === 0 ? -1.15 : 1.15) + (Math.random() - 0.5) * 0.25
-          : (Math.random() - 0.5) * (isBlackPowder ? 0.72 : steamPuff ? 0.45 : supp.mode === 'none' ? 0.55 : 0.28));
-        const speed = isBlackPowder
-          ? (95 + Math.random() * 210) * tsBoost
-          : steamPuff
-            ? (55 + Math.random() * 115) * tsBoost
-            : (160 + Math.random() * 280) * (0.45 + 0.75 * jetStrength) * tsBoost;
-        const baseLife = isBlackPowder
-          ? (0.62 + Math.random() * 0.55)
-          : steamPuff
-            ? (0.46 + Math.random() * 0.35)
-            : (0.28 + Math.random() * 0.32) * (0.65 + 0.35 * supp.gasEscape);
-        this.gasParticles.push({
-          x: exitX + (isBrakeVent ? -5 * s * Math.cos(bAng) : 2 * Math.cos(bAng)) + Math.cos(angle) * speed * simAge * 0.35,
-          y: exitY + (isBrakeVent ? -5 * s * Math.sin(bAng) : 2 * Math.sin(bAng)) + Math.sin(angle) * speed * simAge * 0.35,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - (isBlackPowder || steamPuff ? 16 : 8) * tsBoost,
-          r: (isBlackPowder ? 7.5 + Math.random() * 7 : steamPuff ? (3.5 + Math.random() * 4.2) : (4 + Math.random() * 5) * (0.55 + 0.45 * supp.gasEscape)) * s,
-          grow: (isBlackPowder ? 40 + Math.random() * 28 : steamPuff ? (22 + Math.random() * 18) : (26 + Math.random() * 24) * (0.6 + 0.4 * supp.gasEscape)) * s * tsBoost,
-          heat: isBlackPowder ? (i < 4 ? 0.55 : 0.08) : steamPuff ? 0 : (supp.mode === 'none' ? 0.95 : 0.45),
-          alpha: isBlackPowder ? 0.85 : steamPuff ? (0.42 + 0.25 * wetFrac) : (supp.mode === 'none' ? 0.72 : 0.48),
-          isSmoke: isBlackPowder && i >= 3,
-          isSteam: steamPuff,
-          life: 1.0,
-          maxLife: Math.max(0.004, baseLife * tsPower),
-          dragRate: (isBlackPowder || steamPuff ? 2.6 : 3.4) * tsBoost,
-          precursor: false
-        });
-      }
+      this.fluidField.setDomain(this.width, this.height);
+      this.fluidField.emitMuzzleExit(
+        exitX,
+        exitY,
+        bAng,
+        s,
+        jetStrength,
+        supp.gasEscape,
+        wetFrac,
+        Boolean(weapon.isBlackPowder),
+        weapon.hasBrake,
+        supp.mode !== 'none',
+        cVisual,
+        simAge,
+        ts
+      );
     }
 
   _spawnVisualShot(ev: QueuedShotEvent, ageSec: number): void {
@@ -508,22 +437,21 @@ export class BallisticsVisualizer {
       if (weapon.hasWaterJacket && this.barrelHeat > 0.22 && ageSec < 0.06) {
         const condPt = transformMuzzlePoint(geom.barrelTipX - 38 * s, geom.boreY - 12 * s, pivot.x, pivot.y, launchRecoilX, launchClimb);
         for (let stIdx = 0; stIdx < 2; stIdx++) {
-          if (this.gasParticles.length >= 180) this.gasParticles.shift();
-          this.gasParticles.push({
-            x: condPt.x + (Math.random() - 0.5) * 4 * s,
-            y: condPt.y - 2 * s,
-            vx: (-12 + (Math.random() - 0.5) * 18) * tsBoost,
-            vy: (-38 - Math.random() * 34) * tsBoost,
-            r: (3.2 + Math.random() * 2.5) * s,
-            grow: 18 * s * tsBoost,
-            heat: 0,
-            alpha: 0.45 * this.barrelHeat,
-            isSteam: true,
-            life: 1.0,
-            maxLife: Math.max(0.004, 0.58 * tsPower),
-            dragRate: 2.2 * tsBoost,
-            precursor: false
-          });
+          this.fluidField.emitPortPuff(
+            condPt.x + (Math.random() - 0.5) * 4 * s,
+            condPt.y - 2 * s,
+            (-12 + (Math.random() - 0.5) * 18) * tsBoost,
+            (-38 - Math.random() * 34) * tsBoost,
+            (3.2 + Math.random() * 2.5) * s,
+            18 * s * tsBoost,
+            0,
+            0.45 * this.barrelHeat,
+            Math.max(0.004, 0.58 * tsPower),
+            2.2 * tsBoost,
+            GAS_KIND_STEAM,
+            0.7,
+            0
+          );
         }
       }
 
@@ -535,22 +463,22 @@ export class BallisticsVisualizer {
         if (weapon.hasCylinderGap) {
           const gapPos = transformMuzzlePoint(geom.barrelTipX - 42 * s, geom.boreY, pivot.x, pivot.y, launchRecoilX, launchClimb);
           for (let gp = 0; gp < 4; gp++) {
-            if (this.gasParticles.length >= 180) this.gasParticles.shift();
             const signY = gp % 2 === 0 ? -1 : 1;
-            this.gasParticles.push({
-              x: gapPos.x + (Math.random() - 0.5) * 3 * s,
-              y: gapPos.y + signY * 3 * s,
-              vx: (-14 + (Math.random() - 0.5) * 28) * tsBoost,
-              vy: signY * (75 + Math.random() * 55) * tsBoost,
-              r: 3.0 * s,
-              grow: 20 * s * tsBoost,
-              heat: 0.78,
-              alpha: 0.72,
-              life: 1.0,
-              maxLife: Math.max(0.003, 0.18 * tsPower),
-              dragRate: 4.5 * tsBoost,
-              precursor: false
-            });
+            this.fluidField.emitPortPuff(
+              gapPos.x + (Math.random() - 0.5) * 3 * s,
+              gapPos.y + signY * 3 * s,
+              (-14 + (Math.random() - 0.5) * 28) * tsBoost,
+              signY * (75 + Math.random() * 55) * tsBoost,
+              3.0 * s,
+              20 * s * tsBoost,
+              0.78,
+              0.72,
+              Math.max(0.003, 0.18 * tsPower),
+              4.5 * tsBoost,
+              GAS_KIND_PROPELLANT,
+              1.0,
+              0.24
+            );
           }
         }
         if (weapon.ejectStyle !== 'none') {
@@ -574,22 +502,23 @@ export class BallisticsVisualizer {
 
         // Ejection-port blowback gas (or flintlock priming-pan puff)
         const blowbackCount = weapon.isFlintlock ? 4 : (supp.mode !== 'none' ? 3 : 1);
+        const portKind = weapon.isFlintlock ? GAS_KIND_BLACK_POWDER : GAS_KIND_PROPELLANT;
         for (let i = 0; i < blowbackCount; i++) {
-          if (this.gasParticles.length >= 180) this.gasParticles.shift();
-          this.gasParticles.push({
-            x: ejectPos.x + (Math.random() - 0.5) * 4,
-            y: ejectPos.y,
-            vx: (-25 - Math.random() * 45) * tsBoost,
-            vy: (-35 - Math.random() * 45) * tsBoost,
-            r: 2.8 * s,
-            grow: 18 * s * tsBoost,
-            heat: 0.2,
-            alpha: supp.mode !== 'none' ? 0.5 : 0.25,
-            life: 1.0,
-            maxLife: Math.max(0.004, 0.32 * tsPower),
-            dragRate: 3.4 * tsBoost,
-            precursor: false
-          });
+          this.fluidField.emitPortPuff(
+            ejectPos.x + (Math.random() - 0.5) * 4,
+            ejectPos.y,
+            (-25 - Math.random() * 45) * tsBoost,
+            (-35 - Math.random() * 45) * tsBoost,
+            2.8 * s,
+            18 * s * tsBoost,
+            0.2,
+            supp.mode !== 'none' ? 0.5 : 0.25,
+            Math.max(0.004, 0.32 * tsPower),
+            3.4 * tsBoost,
+            portKind,
+            0.75,
+            supp.mode !== 'none' ? 0.14 : 0.08
+          );
         }
       }
 
@@ -1015,6 +944,19 @@ export class BallisticsVisualizer {
         const b = this.bullets[i];
         this._stepBulletKinematics(b, geom, simDt, isSuppressed, !b.isPellet);
 
+        if (b.exitedCan && !b.isPellet) {
+          this.fluidField.injectBulletWake(
+            b.x,
+            b.y,
+            b.vx,
+            b.vy,
+            b.mach,
+            b.weapon.caliberMm,
+            b.isSupersonic,
+            simDt
+          );
+        }
+
         if (b.x - 140 > this.width || b.y > this.height + 40) {
           this.bullets.splice(i, 1);
         }
@@ -1029,35 +971,24 @@ export class BallisticsVisualizer {
         }
       }
 
-      // Blast waves (fade by physical radius so they stay visible at every time scale)
-      for (let i = this.blastWaves.length - 1; i >= 0; i--) {
-        const bw = this.blastWaves[i];
-        bw.r += bw.speed * simDt;
-        bw.life = Math.max(0, 1 - bw.r / bw.maxRadius);
-        if (bw.life <= 0) this.blastWaves.splice(i, 1);
+      // Heated barrel & suppressor convective shimmer
+      const shimmerHeat = Math.max(this.barrelHeat, supp.mode !== 'none' ? this.canHeat : 0);
+      if (shimmerHeat > 0.08) {
+        const shimmerEnd = supp.mode !== 'none' && this.canHeat > 0.08 ? geom.canExitX : geom.barrelTipX;
+        this.fluidField.injectThermalShimmer(
+          geom.barrelTipX - 68 * geom.s,
+          geom.boreY - 8 * geom.s,
+          shimmerEnd,
+          geom.boreY - 8 * geom.s,
+          shimmerHeat,
+          simDt
+        );
       }
 
-      // Muzzle jets (shock diamonds)
-      for (let i = this.muzzleJets.length - 1; i >= 0; i--) {
-        const mj = this.muzzleJets[i];
-        mj.life -= simDt / mj.maxLife;
-        if (mj.life <= 0) this.muzzleJets.splice(i, 1);
-      }
-
-      // Propellant gas & smoke puffs
-      for (let i = this.gasParticles.length - 1; i >= 0; i--) {
-        const gp = this.gasParticles[i];
-        const dRate = gp.dragRate || 3.4;
-        gp.x += gp.vx * simDt;
-        gp.y += gp.vy * simDt;
-        gp.vx *= Math.exp(-dRate * simDt);
-        gp.vy *= Math.exp(-dRate * 0.9 * simDt);
-        gp.vy -= (18 / Math.pow(ts, 0.75)) * simDt; // thermal buoyancy
-        gp.r += gp.grow * simDt;
-        gp.heat = Math.max(0, gp.heat - simDt / Math.max(0.002, gp.maxLife * 0.45));
-        gp.life -= simDt / gp.maxLife;
-        if (gp.life <= 0) this.gasParticles.splice(i, 1);
-      }
+      // Step 2D Eulerian Navier-Stokes + 2D Acoustic Wave Equation + flat particle buffers in Rust WASM
+      this.fluidField.setDomain(this.width, this.height);
+      const cVisual = getSimConstants().speedOfSound * geom.pxPerMeter;
+      this.fluidField.step(simDt, _realDt, ts, cVisual);
 
       // Ejected brass / 12ga hulls
       for (let i = this.casings.length - 1; i >= 0; i--) {
@@ -1117,6 +1048,10 @@ export class BallisticsVisualizer {
 
       // 2. Range Distance Scale Ruler & Drop Guides
       this._drawDistanceRuler(ctx, w, h, geom, p, schlieren);
+
+      // 2b. Rust WASM 2D Eulerian Fluid + Acoustic Schlieren Shadowgraph Field
+      this.fluidField.setDomain(w, h);
+      this.fluidField.blitToCanvas(ctx, w, h, schlieren, p.isLight);
 
       // 3. Expanding Blast Waves (Mach 1 sphere)
       this._drawBlastWaves(ctx, schlieren);
@@ -1233,74 +1168,95 @@ export class BallisticsVisualizer {
     }
 
   _drawBlastWaves(ctx: CanvasRenderingContext2D, schlieren: boolean): void {
-      for (let i = 0; i < this.blastWaves.length; i++) {
-        const bw = this.blastWaves[i];
-        const alpha = bw.life * bw.intensity * (schlieren ? 0.85 : 0.42);
+      const slice = this.fluidField.getBlastWavesView();
+      const data = slice.data;
+      const stride = slice.stride;
+      for (let i = 0; i < slice.count; i++) {
+        const o = i * stride;
+        const bx = data[o];
+        const by = data[o + 1];
+        const br = data[o + 2];
+        const intensity = data[o + 3];
+        const life = data[o + 4];
+        const alpha = life * intensity * (schlieren ? 0.36 : 0.42);
         if (alpha <= 0.01) continue;
 
         if (schlieren) {
-          // Dual bright/dark Schlieren refractive ring
+          // Subtle analytical Mach-1 ring accent over the 2D acoustic Schlieren wave field
           ctx.strokeStyle = 'rgba(241, 245, 249, ' + alpha.toFixed(3) + ')';
-          ctx.lineWidth = 2.0;
-          ctx.beginPath();
-          ctx.arc(bw.x, bw.y, bw.r, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.strokeStyle = 'rgba(15, 23, 42, ' + (alpha * 0.9).toFixed(3) + ')';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(bw.x, bw.y, Math.max(1, bw.r - 2.2), 0, Math.PI * 2);
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(15, 23, 42, ' + (alpha * 0.8).toFixed(3) + ')';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(bx, by, Math.max(1, br - 2.0), 0, Math.PI * 2);
           ctx.stroke();
         } else {
           ctx.strokeStyle = 'rgba(226, 232, 240, ' + alpha.toFixed(3) + ')';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(bw.x, bw.y, bw.r, 0, Math.PI * 2);
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
           ctx.stroke();
         }
       }
     }
 
   _drawGasPlume(ctx: CanvasRenderingContext2D, p: ThemePalette, schlieren: boolean): void {
-      for (let i = 0; i < this.gasParticles.length; i++) {
-        const gp = this.gasParticles[i];
-        const a = gp.life * gp.alpha;
+      const slice = this.fluidField.getGasParticlesView();
+      const data = slice.data;
+      const stride = slice.stride;
+      for (let i = 0; i < slice.count; i++) {
+        const o = i * stride;
+        const gx = data[o];
+        const gy = data[o + 1];
+        const gr = data[o + 2];
+        const heat = data[o + 3];
+        const baseAlpha = data[o + 4];
+        const life = data[o + 5];
+        const kind = data[o + 6];
+        const a = life * baseAlpha;
         if (a <= 0.01) continue;
 
         if (schlieren) {
-          const g = ctx.createRadialGradient(gp.x - gp.r * 0.2, gp.y - gp.r * 0.2, 0, gp.x, gp.y, gp.r);
-          g.addColorStop(0, 'rgba(226, 232, 240, ' + (a * 0.65).toFixed(3) + ')');
-          g.addColorStop(0.65, 'rgba(148, 163, 184, ' + (a * 0.28).toFixed(3) + ')');
-          g.addColorStop(0.88, 'rgba(15, 23, 42, ' + (a * 0.55).toFixed(3) + ')');
-          g.addColorStop(1, 'rgba(15, 23, 42, 0)');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(gp.x, gp.y, gp.r, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (gp.precursor) {
+          // Keep circular accents very light so the Rust Eulerian Schlieren knife-edge shadowgraph shines cleanly
+          if (kind === 1) {
+            ctx.strokeStyle = 'rgba(226, 232, 240, ' + (a * 0.48).toFixed(3) + ')';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.ellipse(gx, gy, gr * 0.45, gr, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = 'rgba(226, 232, 240, ' + (a * 0.14).toFixed(3) + ')';
+            ctx.beginPath();
+            ctx.arc(gx, gy, Math.max(0.5, gr), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (kind === 1) {
           ctx.strokeStyle = 'rgba(203, 213, 225, ' + (a * 0.65).toFixed(3) + ')';
           ctx.lineWidth = 1.3;
           ctx.beginPath();
-          ctx.ellipse(gp.x, gp.y, gp.r * 0.45, gp.r, 0, 0, Math.PI * 2);
+          ctx.ellipse(gx, gy, gr * 0.45, gr, 0, 0, Math.PI * 2);
           ctx.stroke();
-        } else if (gp.isSmoke) {
+        } else if (kind === 2) {
           ctx.fillStyle = 'rgba(218, 224, 232, ' + (a * (p.isLight ? 0.56 : 0.44)).toFixed(3) + ')';
           ctx.beginPath();
-          ctx.arc(gp.x, gp.y, Math.max(0.5, gp.r), 0, Math.PI * 2);
+          ctx.arc(gx, gy, Math.max(0.5, gr), 0, Math.PI * 2);
           ctx.fill();
-        } else if (gp.isSteam) {
+        } else if (kind === 3) {
           ctx.fillStyle = 'rgba(186, 230, 253, ' + (a * (p.isLight ? 0.52 : 0.36)).toFixed(3) + ')';
           ctx.beginPath();
-          ctx.arc(gp.x, gp.y, Math.max(0.5, gp.r), 0, Math.PI * 2);
+          ctx.arc(gx, gy, Math.max(0.5, gr), 0, Math.PI * 2);
           ctx.fill();
         } else {
-          const hot = gp.heat;
-          const r = Math.round(140 + hot * 115);
-          const g = Math.round(150 + hot * 40);
-          const b = Math.round(165 - hot * 135);
+          const r = Math.round(140 + heat * 115);
+          const g = Math.round(150 + heat * 40);
+          const b = Math.round(165 - heat * 135);
           ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + (a * (p.isLight ? 0.42 : 0.34)).toFixed(3) + ')';
           ctx.beginPath();
-          ctx.arc(gp.x, gp.y, gp.r, 0, Math.PI * 2);
+          ctx.arc(gx, gy, Math.max(0.5, gr), 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -1308,18 +1264,27 @@ export class BallisticsVisualizer {
 
   _drawMuzzleJets(ctx: CanvasRenderingContext2D, geom: VisualizerGeometry, schlieren: boolean): void {
       const s = geom.s;
-      for (let i = 0; i < this.muzzleJets.length; i++) {
-        const mj = this.muzzleJets[i];
-        const alpha = Math.min(1, mj.life * 1.15);
-        const len = (24 + 54 * mj.strength) * s * (0.65 + 0.35 * mj.life);
-        const rad = (7 + 10 * mj.strength) * s * mj.life;
+      const slice = this.fluidField.getMuzzleJetsView();
+      const data = slice.data;
+      const stride = slice.stride;
+      for (let i = 0; i < slice.count; i++) {
+        const o = i * stride;
+        const jx = data[o];
+        const jy = data[o + 1];
+        const strength = data[o + 2];
+        const rot = data[o + 3];
+        const life = data[o + 4];
+        const hasBrake = data[o + 5] > 0.5;
+        const alpha = Math.min(1, life * 1.15);
+        const len = (24 + 54 * strength) * s * (0.65 + 0.35 * life);
+        const rad = (7 + 10 * strength) * s * life;
 
         ctx.save();
-        ctx.translate(mj.x, mj.y);
-        ctx.rotate(mj.rot);
+        ctx.translate(jx, jy);
+        ctx.rotate(rot);
 
         // Muzzle-brake angled side gas jets (when unsuppressed with brake)
-        if (mj.hasBrake) {
+        if (hasBrake) {
           const bLen = len * 0.55;
           const stop0 = schlieren ? 'rgba(248, 250, 252, ' + alpha.toFixed(3) + ')' : 'rgba(253, 224, 71, ' + alpha.toFixed(3) + ')';
           const bGradUp = ctx.createLinearGradient(0, 0, -bLen * 0.25, -bLen);
@@ -1367,7 +1332,7 @@ export class BallisticsVisualizer {
         ctx.fill();
 
         // Repeating Mach shock diamonds inside supersonic jet
-        const diamonds = mj.strength > 0.65 ? 3 : mj.strength > 0.3 ? 2 : 1;
+        const diamonds = strength > 0.65 ? 3 : strength > 0.3 ? 2 : 1;
         for (let d = 0; d < diamonds; d++) {
           const cx = (0.16 + d * 0.24) * len;
           const dw = len * (0.13 - d * 0.02);

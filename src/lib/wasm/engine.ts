@@ -1,4 +1,5 @@
 import initWasm, {
+  FluidSim,
   initSync,
   build_soft_limiter_curve,
   clamp_rpm,
@@ -51,11 +52,13 @@ import type {
 
 let initialized = false;
 let initPromise: Promise<void> | null = null;
+let wasmMemory: WebAssembly.Memory | null = null;
 let cachedCatalog: WeaponCatalog | null = null;
 let cachedConstants: SimConstants | null = null;
 let cachedLimiterCurve: Float32Array<ArrayBuffer> | null = null;
 
-function hydrateStaticCaches(): void {
+function hydrateStaticCaches(memory: WebAssembly.Memory): void {
+  wasmMemory = memory;
   cachedCatalog = get_weapon_catalog() as WeaponCatalog;
   cachedConstants = get_sim_constants() as SimConstants;
   cachedLimiterCurve = new Float32Array(build_soft_limiter_curve());
@@ -66,11 +69,20 @@ export function isCoreReady(): boolean {
   return initialized;
 }
 
+export function getWasmMemory(): WebAssembly.Memory {
+  if (!wasmMemory) {
+    throw new Error('Ballistics WASM core not initialized before getWasmMemory()');
+  }
+  return wasmMemory;
+}
+
+export { FluidSim };
+
 export async function initBallisticsCore(input: InitInput): Promise<void> {
   if (initialized) return;
   if (!initPromise) {
-    initPromise = initWasm({ module_or_path: input }).then(() => {
-      hydrateStaticCaches();
+    initPromise = initWasm({ module_or_path: input }).then((out) => {
+      hydrateStaticCaches(out.memory);
     });
   }
   await initPromise;
@@ -78,8 +90,8 @@ export async function initBallisticsCore(input: InitInput): Promise<void> {
 
 export function initBallisticsCoreSync(moduleBytes: SyncInitInput): void {
   if (initialized) return;
-  initSync({ module: moduleBytes });
-  hydrateStaticCaches();
+  const out = initSync({ module: moduleBytes });
+  hydrateStaticCaches(out.memory);
 }
 
 export function getWeaponCatalog(): WeaponCatalog {
