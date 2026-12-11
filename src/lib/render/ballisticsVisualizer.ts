@@ -987,6 +987,7 @@ export class BallisticsVisualizer {
 
       // Step 2D Eulerian Navier-Stokes + 2D Acoustic Wave Equation + flat particle buffers in Rust WASM
       this.fluidField.setDomain(this.width, this.height);
+      this.fluidField.setEnclosedBox(state.fluidBoundaryMode === 'box');
       const cVisual = getSimConstants().speedOfSound * geom.pxPerMeter;
       this.fluidField.step(simDt, _realDt, ts, cVisual);
 
@@ -1051,7 +1052,16 @@ export class BallisticsVisualizer {
 
       // 2b. Rust WASM 2D Eulerian Fluid + Acoustic Schlieren Shadowgraph Field
       this.fluidField.setDomain(w, h);
+      this.fluidField.setEnclosedBox(state.fluidBoundaryMode === 'box');
       this.fluidField.blitToCanvas(ctx, w, h, schlieren, p.isLight);
+
+      if (state.fluidBoundaryMode === 'box') {
+        ctx.save();
+        ctx.strokeStyle = schlieren ? 'rgba(148, 163, 184, 0.45)' : p.border;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(1, 1, Math.max(1, w - 2), Math.max(1, h - 2));
+        ctx.restore();
+      }
 
       // 3. Expanding Blast Waves (Mach 1 sphere)
       this._drawBlastWaves(ctx, schlieren);

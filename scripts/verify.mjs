@@ -108,9 +108,11 @@ for (const needle of [
 
 const fireBarTxt = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'components', 'FireControlBar.svelte'), 'utf8');
 const stageTxt = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'components', 'CanvasStage.svelte'), 'utf8');
+const suppCardTxt = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'components', 'SuppressorCard.svelte'), 'utf8');
 assert(fireBarTxt.includes('id="btn-fire"') && fireBarTxt.includes('touch-none'), '#btn-fire must retain touch-none');
 assert(stageTxt.includes('id="sim-canvas"') && stageTxt.includes('touch-pan-y'), '#sim-canvas must use touch-pan-y');
 assert(stageTxt.includes("e.pointerType === 'touch'"), '#sim-canvas must ignore touch pointerdown so page scrolls');
+assert(suppCardTxt.includes('id="gas-boundary-group"') && suppCardTxt.includes('Open Field') && suppCardTxt.includes('Enclosed Box'), 'SuppressorCard.svelte must render Open Field / Enclosed Box toggle');
 
 const wranglerCfg = JSON.parse(fs.readFileSync(path.join(rootDir, 'wrangler.jsonc'), 'utf8'));
 assert.strictEqual(wranglerCfg.main, '.svelte-kit/cloudflare/_worker.js');
@@ -420,7 +422,7 @@ try {
         const fakeSt = {
           weapon: w, rpm: w.defaultRpm, timeScale: 1,
           suppressorMode: w.canSuppress ? 'baffles' : 'none',
-          cutawayEnabled: true, schlierenEnabled: false,
+          cutawayEnabled: true, schlierenEnabled: false, fluidBoundaryMode: 'open',
           wipeIntegrity: 90, wipeWetMode: 'dry', wetFluid: 100,
           ammoMode: w.integralSuppressor ? 'sub' : 'super', ammoTypeId: w.ammoTypes?.[0]?.id ?? null,
           shotgunPayload: 'buckshot', rangeMeters: 50,
@@ -472,7 +474,7 @@ try {
     const dur = cfg.hyper ? (60 / w.burstRpm) : (60 / w.defaultRpm);
     const st = {
       weapon: w, rpm: w.defaultRpm, timeScale: 1, suppressorMode: cfg.supp,
-      cutawayEnabled: true, schlierenEnabled: false,
+      cutawayEnabled: true, schlierenEnabled: false, fluidBoundaryMode: 'open',
       wipeIntegrity: 90, wipeWetMode: 'dry', wetFluid: 100,
       ammoMode: w.integralSuppressor ? 'sub' : 'super', ammoTypeId: w.ammoTypes?.[0]?.id ?? null,
       shotgunPayload: 'buckshot', rangeMeters: cfg.range,
@@ -951,6 +953,45 @@ try {
     const rgbaNormal = fluidField.renderField(false, false);
     assert(rgbaNormal && rgbaNormal.some((_, idx) => idx % 4 === 3 && rgbaNormal[idx] > 10), `Expected volumetric normal fluid pixels on ${scenario.id}`);
   }
+
+  // Open Field default allows particles/waves to exit past canvas edges; Enclosed Box confines them
+  assert.strictEqual(ctrl.state.fluidBoundaryMode, 'open');
+  assert.strictEqual(fluidField.isEnclosedBox(), false);
+
+  resetWeapon('flintlock');
+  ctrl.visualizer.resetStats();
+  ctrl.setFluidBoundaryMode('open');
+  fluidField.emitMuzzleExit(260, 22, -0.95, 0.9, 1.2, 1.0, 0.0, true, false, false, 3430, 0, 1.0);
+  for (let s = 0; s < 25; s++) {
+    fluidField.step(0.016, 0.016, 1.0, 3430);
+  }
+  const openGas = fluidField.getGasParticlesView();
+  let openEscapedTop = false;
+  for (let i = 0; i < openGas.count; i++) {
+    if (openGas.data[i * openGas.stride + 1] < 0) openEscapedTop = true;
+  }
+  assert.strictEqual(openEscapedTop, true, 'Open Field must let upward gas exit above y = 0');
+
+  ctrl.visualizer.resetStats();
+  ctrl.setFluidBoundaryMode('box');
+  assert.strictEqual(fluidField.isEnclosedBox(), true);
+  assert.strictEqual(ctrl.getViewModel().fluidBoundaryMode, 'box');
+  fluidField.emitMuzzleExit(260, 22, -0.95, 0.9, 1.2, 1.0, 0.0, true, false, false, 3430, 0, 1.0);
+  for (let s = 0; s < 25; s++) {
+    fluidField.step(0.016, 0.016, 1.0, 3430);
+  }
+  const boxGas = fluidField.getGasParticlesView();
+  assert(boxGas.count > 0);
+  for (let i = 0; i < boxGas.count; i++) {
+    const px = boxGas.data[i * boxGas.stride];
+    const py = boxGas.data[i * boxGas.stride + 1];
+    assert(px >= 0 && px <= ctrl.visualizer.width && py >= 0 && py <= ctrl.visualizer.height, `Enclosed Box must contain particles, got (${px}, ${py})`);
+  }
+  const boxSchlieren = fluidField.renderField(true, false);
+  assert(boxSchlieren && boxSchlieren.some((_, idx) => idx % 4 === 3 && boxSchlieren[idx] > 20));
+  ctrl.toggleFluidBoundaryMode();
+  assert.strictEqual(ctrl.state.fluidBoundaryMode, 'open');
+  assert.strictEqual(fluidField.isEnclosedBox(), false);
 
   ctrl.visualizer.resetStats();
   assert.strictEqual(fluidField.isActive(), false);

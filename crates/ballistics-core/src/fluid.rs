@@ -2,6 +2,7 @@ use wasm_bindgen::prelude::*;
 
 pub const DEFAULT_GRID_W: usize = 192;
 pub const DEFAULT_GRID_H: usize = 88;
+pub const OPEN_PAD: usize = 20;
 
 pub const MAX_GAS_PARTICLES: usize = 256;
 pub const GAS_STRIDE: usize = 10;
@@ -18,15 +19,19 @@ pub const JET_STRIDE: usize = 7;
 
 #[wasm_bindgen]
 pub struct FluidSim {
+    view_w: usize,
+    view_h: usize,
+    pad: usize,
     gw: usize,
     gh: usize,
     canvas_w: f32,
     canvas_h: f32,
+    enclosed_box: bool,
     active: bool,
     active_energy: f32,
     rng_state: u64,
 
-    // Eulerian velocity, pressure, vorticity fields
+    // Padded Eulerian velocity, pressure, vorticity fields (gw * gh)
     u: Vec<f32>,
     v: Vec<f32>,
     u_tmp: Vec<f32>,
@@ -48,7 +53,7 @@ pub struct FluidSim {
     p_wave_prev: Vec<f32>,
     p_wave_next: Vec<f32>,
 
-    // Rasterized RGBA output buffer
+    // Visible-viewport rasterized RGBA output buffer (view_w * view_h * 4)
     rgba: Vec<u8>,
 
     // Flat linear-memory Lagrangian buffers shared directly with JS
@@ -86,31 +91,39 @@ impl FluidSim {
 
     #[inline]
     fn to_grid_x(&self, px: f32) -> f32 {
-        (px / self.canvas_w) * ((self.gw - 1) as f32)
+        (self.pad as f32) + (px / self.canvas_w) * ((self.view_w - 1) as f32)
     }
 
     #[inline]
     fn to_grid_y(&self, py: f32) -> f32 {
-        (py / self.canvas_h) * ((self.gh - 1) as f32)
+        (self.pad as f32) + (py / self.canvas_h) * ((self.view_h - 1) as f32)
     }
 
     #[inline]
     fn cell_px(&self) -> f32 {
-        let dx = self.canvas_w / (self.gw as f32);
-        let dy = self.canvas_h / (self.gh as f32);
+        let dx = self.canvas_w / (self.view_w as f32);
+        let dy = self.canvas_h / (self.view_h as f32);
         0.5 * (dx + dy)
     }
 
     #[inline]
-    fn sample_bilinear(field: &[f32], gw: usize, gh: usize, fx: f32, fy: f32) -> f32 {
-        let max_x = (gw - 1) as f32;
-        let max_y = (gh - 1) as f32;
-        let x = fx.clamp(0.0, max_x);
-        let y = fy.clamp(0.0, max_y);
+    #[allow(clippy::too_many_arguments)]
+    fn sample_bilinear_clamped(
+        field: &[f32],
+        gw: usize,
+        x_min: f32,
+        x_max: f32,
+        y_min: f32,
+        y_max: f32,
+        fx: f32,
+        fy: f32,
+    ) -> f32 {
+        let x = fx.clamp(x_min, x_max);
+        let y = fy.clamp(y_min, y_max);
         let x0 = x.floor() as usize;
         let y0 = y.floor() as usize;
-        let x1 = (x0 + 1).min(gw - 1);
-        let y1 = (y0 + 1).min(gh - 1);
+        let x1 = (x0 + 1).min(x_max as usize);
+        let y1 = (y0 + 1).min(y_max as usize);
         let sx = x - (x0 as f32);
         let sy = y - (y0 as f32);
         let row0 = y0 * gw;
@@ -118,6 +131,81 @@ impl FluidSim {
         let a = field[row0 + x0] * (1.0 - sx) + field[row0 + x1] * sx;
         let b = field[row1 + x0] * (1.0 - sx) + field[row1 + x1] * sx;
         a * (1.0 - sy) + b * sy
+    }
+
+    #[inline]
+    fn sample_bilinear_open(field: &[f32], gw: usize, gh: usize, fx: f32, fy: f32) -> f32 {
+        if fx < 0.5 || fx > ((gw - 1) as f32) - 0.5 || fy < 0.5 || fy > ((gh - 1) as f32) - 0.5 {
+            return 0.0;
+        }
+        Self::sample_bilinear_clamped(
+            field,
+            gw,
+            0.0,
+            (gw - 1) as f32,
+            0.0,
+            (gh - 1) as f32,
+            fx,
+            fy,
+        )
+    }
+
+    fn clear_exterior_padding(&mut self) {
+        let x0 = self.pad;
+        let x1 = self.pad + self.view_w - 1;
+        let y0 = self.pad;
+        let y1 = self.pad + self.view_h - 1;
+        let gw = self.gw;
+        let gh = self.gh;
+        for y in 0..gh {
+            let row = y * gw;
+            for x in 0..gw {
+                if x < x0 || x > x1 || y < y0 || y > y1 {
+                    let i = row + x;
+                    self.u[i] = 0.0;
+                    self.v[i] = 0.0;
+                    self.p_incomp[i] = 0.0;
+                    self.smoke[i] = 0.0;
+                    self.steam[i] = 0.0;
+                    self.temp[i] = 0.0;
+                    self.p_wave[i] = 0.0;
+                    self.p_wave_prev[i] = 0.0;
+                }
+            }
+        }
+    }
+
+    fn apply_box_wall_velocities(u: &mut [f32], v: &mut [f32], gw: usize, x0: usize, x1: usize, y0: usize, y1: usize) {
+        for x in x0..=x1 {
+            u[y0 * gw + x] *= 0.90;
+            u[y1 * gw + x] *= 0.90;
+            v[y0 * gw + x] = 0.0;
+            v[y1 * gw + x] = 0.0;
+        }
+        for y in y0..=y1 {
+            let row = y * gw;
+            u[row + x0] = 0.0;
+            u[row + x1] = 0.0;
+            v[row + x0] *= 0.90;
+            v[row + x1] *= 0.90;
+        }
+    }
+
+    fn apply_open_outflow_velocities(u: &mut [f32], v: &mut [f32], gw: usize, gh: usize) {
+        for x in 0..gw {
+            v[x] = v[gw + x].min(0.0);
+            v[(gh - 1) * gw + x] = v[(gh - 2) * gw + x].max(0.0);
+            u[x] = u[gw + x];
+            u[(gh - 1) * gw + x] = u[(gh - 2) * gw + x];
+        }
+        for y in 0..gh {
+            let l = y * gw;
+            let r = l + gw - 1;
+            u[l] = u[l + 1].min(0.0);
+            u[r] = u[r - 1].max(0.0);
+            v[l] = v[l + 1];
+            v[r] = v[r - 1];
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -140,17 +228,26 @@ impl FluidSim {
         let cx = gx.round() as isize;
         let cy = gy.round() as isize;
         let inv_r2 = 1.0 / (r * r);
-        let gw_i = self.gw as isize;
-        let gh_i = self.gh as isize;
+
+        let (min_x, max_x, min_y, max_y) = if self.enclosed_box {
+            (
+                (self.pad + 1) as isize,
+                (self.pad + self.view_w - 2) as isize,
+                (self.pad + 1) as isize,
+                (self.pad + self.view_h - 2) as isize,
+            )
+        } else {
+            (1_isize, (self.gw - 2) as isize, 1_isize, (self.gh - 2) as isize)
+        };
 
         for dy in -r_ceil..=r_ceil {
             let iy = cy + dy;
-            if iy <= 0 || iy >= gh_i - 1 {
+            if iy < min_y || iy > max_y {
                 continue;
             }
             for dx in -r_ceil..=r_ceil {
                 let ix = cx + dx;
-                if ix <= 0 || ix >= gw_i - 1 {
+                if ix < min_x || ix > max_x {
                     continue;
                 }
                 let fx = (ix as f32) - gx;
@@ -224,7 +321,16 @@ impl FluidSim {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn push_blast_wave(&mut self, x: f32, y: f32, r: f32, speed: f32, max_radius: f32, intensity: f32, life: f32) {
+    fn push_blast_wave(
+        &mut self,
+        x: f32,
+        y: f32,
+        r: f32,
+        speed: f32,
+        max_radius: f32,
+        intensity: f32,
+        life: f32,
+    ) {
         if self.blast_len >= MAX_BLAST_WAVES {
             self.blast_waves.copy_within(BLAST_STRIDE.., 0);
             self.blast_speeds.copy_within(1.., 0);
@@ -271,7 +377,6 @@ impl FluidSim {
 
     fn step_acoustic_wave(&mut self, sim_dt: f32, time_scale: f32, c_visual: f32) {
         let cell_px = self.cell_px().max(1.0);
-        // Sub-stepped isotropic 2D wave equation calibrated so both 1x compression rings and slow-mo propagation stay crisp
         let ts = time_scale.clamp(0.002, 1.0);
         let visual_cfl_budget = if ts >= 0.25 { 3.2 } else { 4.0 };
         let advance_cells = ((c_visual * sim_dt) / cell_px).clamp(0.0, visual_cfl_budget);
@@ -285,47 +390,108 @@ impl FluidSim {
         let gh = self.gh;
         let interior_damp = 0.9965_f32;
 
-        for _ in 0..substeps {
-            for y in 1..(gh - 1) {
-                let edge_y = y.min(gh - 1 - y);
-                let row = y * gw;
-                let row_m = (y - 1) * gw;
-                let row_p = (y + 1) * gw;
-                for x in 1..(gw - 1) {
-                    let i = row + x;
-                    let edge_d = edge_y.min(x.min(gw - 1 - x));
-                    // 9-point isotropic Laplacian eliminates diamond-shaped grid artifacts
-                    let lap = (4.0
-                        * (self.p_wave[i - 1]
-                            + self.p_wave[i + 1]
-                            + self.p_wave[row_m + x]
-                            + self.p_wave[row_p + x])
-                        + (self.p_wave[row_m + x - 1]
-                            + self.p_wave[row_m + x + 1]
-                            + self.p_wave[row_p + x - 1]
-                            + self.p_wave[row_p + x + 1])
-                        - 20.0 * self.p_wave[i])
-                        * (1.0 / 6.0);
-
-                    let sponge = if edge_d < 6 {
-                        0.78 + 0.2165 * ((edge_d as f32) / 6.0)
-                    } else {
-                        interior_damp
-                    };
-                    let val = (2.0 * self.p_wave[i] - self.p_wave_prev[i] + c2 * lap) * sponge;
-                    self.p_wave_next[i] = val.clamp(-2.5, 2.5);
+        if self.enclosed_box {
+            // Rigid enclosure walls with Neumann reflection (dp/dn = 0) at box perimeter
+            let x0 = self.pad;
+            let x1 = self.pad + self.view_w - 1;
+            let y0 = self.pad;
+            let y1 = self.pad + self.view_h - 1;
+            for _ in 0..substeps {
+                for y in y0..=y1 {
+                    let ym = if y == y0 { y0 } else { y - 1 };
+                    let yp = if y == y1 { y1 } else { y + 1 };
+                    let row = y * gw;
+                    let row_m = ym * gw;
+                    let row_p = yp * gw;
+                    let on_y_wall = y == y0 || y == y1;
+                    for x in x0..=x1 {
+                        let xm = if x == x0 { x0 } else { x - 1 };
+                        let xp = if x == x1 { x1 } else { x + 1 };
+                        let i = row + x;
+                        let lap = (4.0
+                            * (self.p_wave[row + xm]
+                                + self.p_wave[row + xp]
+                                + self.p_wave[row_m + x]
+                                + self.p_wave[row_p + x])
+                            + (self.p_wave[row_m + xm]
+                                + self.p_wave[row_m + xp]
+                                + self.p_wave[row_p + xm]
+                                + self.p_wave[row_p + xp])
+                            - 20.0 * self.p_wave[i])
+                            * (1.0 / 6.0);
+                        let wall_damp = if on_y_wall || x == x0 || x == x1 {
+                            0.935
+                        } else {
+                            interior_damp
+                        };
+                        let val =
+                            (2.0 * self.p_wave[i] - self.p_wave_prev[i] + c2 * lap) * wall_damp;
+                        self.p_wave_next[i] = val.clamp(-2.5, 2.5);
+                    }
                 }
+                std::mem::swap(&mut self.p_wave_prev, &mut self.p_wave);
+                std::mem::swap(&mut self.p_wave, &mut self.p_wave_next);
             }
-            for x in 0..gw {
-                self.p_wave_next[x] = 0.0;
-                self.p_wave_next[(gh - 1) * gw + x] = 0.0;
+        } else {
+            // Open outdoor field: wave travels across full padded domain + Mur 1st-order radiating ABC + exterior sponge
+            let c_mur = (c_step - 1.0) / (c_step + 1.0);
+            let sponge_cells = self.pad.min(12);
+            for _ in 0..substeps {
+                for y in 1..(gh - 1) {
+                    let edge_y = y.min(gh - 1 - y);
+                    let row = y * gw;
+                    let row_m = (y - 1) * gw;
+                    let row_p = (y + 1) * gw;
+                    for x in 1..(gw - 1) {
+                        let i = row + x;
+                        let edge_d = edge_y.min(x.min(gw - 1 - x));
+                        let lap = (4.0
+                            * (self.p_wave[i - 1]
+                                + self.p_wave[i + 1]
+                                + self.p_wave[row_m + x]
+                                + self.p_wave[row_p + x])
+                            + (self.p_wave[row_m + x - 1]
+                                + self.p_wave[row_m + x + 1]
+                                + self.p_wave[row_p + x - 1]
+                                + self.p_wave[row_p + x + 1])
+                            - 20.0 * self.p_wave[i])
+                            * (1.0 / 6.0);
+
+                        let sponge = if edge_d < sponge_cells {
+                            0.68 + 0.3165 * ((edge_d as f32) / (sponge_cells as f32))
+                        } else {
+                            interior_damp
+                        };
+                        let val =
+                            (2.0 * self.p_wave[i] - self.p_wave_prev[i] + c2 * lap) * sponge;
+                        self.p_wave_next[i] = val.clamp(-2.5, 2.5);
+                    }
+                }
+                // Mur 1st-order radiation boundary on padded outer perimeter (zero reflection back into visible viewport)
+                for x in 1..(gw - 1) {
+                    let top_in = gw + x;
+                    let bot_in = (gh - 2) * gw + x;
+                    let bot = (gh - 1) * gw + x;
+                    self.p_wave_next[x] = (self.p_wave[top_in]
+                        + c_mur * (self.p_wave_next[top_in] - self.p_wave[x]))
+                        .clamp(-2.5, 2.5);
+                    self.p_wave_next[bot] = (self.p_wave[bot_in]
+                        + c_mur * (self.p_wave_next[bot_in] - self.p_wave[bot]))
+                        .clamp(-2.5, 2.5);
+                }
+                for y in 0..gh {
+                    let l = y * gw;
+                    let r = l + gw - 1;
+                    self.p_wave_next[l] = (self.p_wave[l + 1]
+                        + c_mur * (self.p_wave_next[l + 1] - self.p_wave[l]))
+                        .clamp(-2.5, 2.5);
+                    self.p_wave_next[r] = (self.p_wave[r - 1]
+                        + c_mur * (self.p_wave_next[r - 1] - self.p_wave[r]))
+                        .clamp(-2.5, 2.5);
+                }
+                std::mem::swap(&mut self.p_wave_prev, &mut self.p_wave);
+                std::mem::swap(&mut self.p_wave, &mut self.p_wave_next);
             }
-            for y in 0..gh {
-                self.p_wave_next[y * gw] = 0.0;
-                self.p_wave_next[y * gw + (gw - 1)] = 0.0;
-            }
-            std::mem::swap(&mut self.p_wave_prev, &mut self.p_wave);
-            std::mem::swap(&mut self.p_wave, &mut self.p_wave_next);
         }
     }
 
@@ -337,26 +503,42 @@ impl FluidSim {
         let gh = self.gh;
         let vel_drag = (-1.18 * fluid_dt).exp();
 
+        let (x0, x1, y0, y1) = if self.enclosed_box {
+            (
+                self.pad,
+                self.pad + self.view_w - 1,
+                self.pad,
+                self.pad + self.view_h - 1,
+            )
+        } else {
+            (0, gw - 1, 0, gh - 1)
+        };
+
         // 1. Thermal buoyancy & gentle drag
-        for i in 0..(gw * gh) {
-            let buoy = (self.temp[i] * 46.0 + self.steam[i] * 22.0) * fluid_dt;
-            self.u[i] = (self.u[i] * vel_drag).clamp(-220.0, 220.0);
-            self.v[i] = ((self.v[i] - buoy) * vel_drag).clamp(-220.0, 220.0);
+        for y in y0..=y1 {
+            let row = y * gw;
+            for x in x0..=x1 {
+                let i = row + x;
+                let buoy = (self.temp[i] * 46.0 + self.steam[i] * 22.0) * fluid_dt;
+                self.u[i] = (self.u[i] * vel_drag).clamp(-220.0, 220.0);
+                self.v[i] = ((self.v[i] - buoy) * vel_drag).clamp(-220.0, 220.0);
+            }
         }
 
         // 2. Vorticity confinement (rolls expanding muzzle jets into vortex rings)
-        for y in 1..(gh - 1) {
+        for y in (y0 + 1)..y1 {
             let row = y * gw;
-            for x in 1..(gw - 1) {
+            for x in (x0 + 1)..x1 {
                 let i = row + x;
-                let dw = ((self.v[i + 1] - self.v[i - 1]) - (self.u[i + gw] - self.u[i - gw])) * 0.5;
+                let dw =
+                    ((self.v[i + 1] - self.v[i - 1]) - (self.u[i + gw] - self.u[i - gw])) * 0.5;
                 self.curl[i] = dw;
             }
         }
         let vort_eps = 7.2 * fluid_dt;
-        for y in 2..(gh - 2) {
+        for y in (y0 + 2)..(y1 - 1) {
             let row = y * gw;
-            for x in 2..(gw - 2) {
+            for x in (x0 + 2)..(x1 - 1) {
                 let i = row + x;
                 let gx = (self.curl[i + 1].abs() - self.curl[i - 1].abs()) * 0.5;
                 let gy = (self.curl[i + gw].abs() - self.curl[i - gw].abs()) * 0.5;
@@ -369,44 +551,108 @@ impl FluidSim {
             }
         }
 
-        // 3. Divergence-free projection (Red-Black Gauss-Seidel, 8 iterations)
-        for y in 1..(gh - 1) {
-            let row = y * gw;
-            for x in 1..(gw - 1) {
-                let i = row + x;
-                self.div[i] = -0.5
-                    * ((self.u[i + 1] - self.u[i - 1]) + (self.v[i + gw] - self.v[i - gw]));
-                self.p_incomp[i] = 0.0;
-            }
+        if self.enclosed_box {
+            Self::apply_box_wall_velocities(&mut self.u, &mut self.v, gw, x0, x1, y0, y1);
+        } else {
+            Self::apply_open_outflow_velocities(&mut self.u, &mut self.v, gw, gh);
         }
-        for _ in 0..8 {
-            for parity in 0..2 {
-                for y in 1..(gh - 1) {
-                    let row = y * gw;
-                    let start_x = 1 + ((y + parity) & 1);
-                    let mut x = start_x;
-                    while x < gw - 1 {
-                        let i = row + x;
-                        self.p_incomp[i] = (self.div[i]
-                            + self.p_incomp[i - 1]
-                            + self.p_incomp[i + 1]
-                            + self.p_incomp[i - gw]
-                            + self.p_incomp[i + gw])
-                            * 0.25;
-                        x += 2;
+
+        // 3. Divergence-free projection
+        if self.enclosed_box {
+            // Rigid wall box: Neumann dp/dn = 0 pressure at box perimeter so ceiling/walls deflect plumes
+            for y in y0..=y1 {
+                let ym = if y == y0 { y0 } else { y - 1 };
+                let yp = if y == y1 { y1 } else { y + 1 };
+                let row = y * gw;
+                for x in x0..=x1 {
+                    let xm = if x == x0 { x0 } else { x - 1 };
+                    let xp = if x == x1 { x1 } else { x + 1 };
+                    let i = row + x;
+                    self.div[i] = -0.5
+                        * ((self.u[row + xp] - self.u[row + xm])
+                            + (self.v[yp * gw + x] - self.v[ym * gw + x]));
+                    self.p_incomp[i] = 0.0;
+                }
+            }
+            for _ in 0..8 {
+                for parity in 0..2 {
+                    for y in y0..=y1 {
+                        let ym = if y == y0 { y0 } else { y - 1 };
+                        let yp = if y == y1 { y1 } else { y + 1 };
+                        let row = y * gw;
+                        let start_x = x0 + ((y + x0 + parity) & 1);
+                        let mut x = start_x;
+                        while x <= x1 {
+                            let xm = if x == x0 { x0 } else { x - 1 };
+                            let xp = if x == x1 { x1 } else { x + 1 };
+                            let i = row + x;
+                            self.p_incomp[i] = (self.div[i]
+                                + self.p_incomp[row + xm]
+                                + self.p_incomp[row + xp]
+                                + self.p_incomp[ym * gw + x]
+                                + self.p_incomp[yp * gw + x])
+                                * 0.25;
+                            x += 2;
+                        }
                     }
                 }
             }
-        }
-        for y in 1..(gh - 1) {
-            let row = y * gw;
-            for x in 1..(gw - 1) {
-                let i = row + x;
-                self.u[i] = (self.u[i] - 0.5 * (self.p_incomp[i + 1] - self.p_incomp[i - 1]))
-                    .clamp(-220.0, 220.0);
-                self.v[i] = (self.v[i] - 0.5 * (self.p_incomp[i + gw] - self.p_incomp[i - gw]))
-                    .clamp(-220.0, 220.0);
+            for y in (y0 + 1)..y1 {
+                let row = y * gw;
+                for x in (x0 + 1)..x1 {
+                    let i = row + x;
+                    self.u[i] = (self.u[i]
+                        - 0.5 * (self.p_incomp[i + 1] - self.p_incomp[i - 1]))
+                        .clamp(-220.0, 220.0);
+                    self.v[i] = (self.v[i]
+                        - 0.5 * (self.p_incomp[i + gw] - self.p_incomp[i - gw]))
+                        .clamp(-220.0, 220.0);
+                }
             }
+            Self::apply_box_wall_velocities(&mut self.u, &mut self.v, gw, x0, x1, y0, y1);
+        } else {
+            // Open field: Dirichlet ambient atmospheric pressure (p = 0) at outer padded edges
+            for y in 1..(gh - 1) {
+                let row = y * gw;
+                for x in 1..(gw - 1) {
+                    let i = row + x;
+                    self.div[i] = -0.5
+                        * ((self.u[i + 1] - self.u[i - 1]) + (self.v[i + gw] - self.v[i - gw]));
+                    self.p_incomp[i] = 0.0;
+                }
+            }
+            for _ in 0..8 {
+                for parity in 0..2 {
+                    for y in 1..(gh - 1) {
+                        let row = y * gw;
+                        let start_x = 1 + ((y + parity) & 1);
+                        let mut x = start_x;
+                        while x < gw - 1 {
+                            let i = row + x;
+                            self.p_incomp[i] = (self.div[i]
+                                + self.p_incomp[i - 1]
+                                + self.p_incomp[i + 1]
+                                + self.p_incomp[i - gw]
+                                + self.p_incomp[i + gw])
+                                * 0.25;
+                            x += 2;
+                        }
+                    }
+                }
+            }
+            for y in 1..(gh - 1) {
+                let row = y * gw;
+                for x in 1..(gw - 1) {
+                    let i = row + x;
+                    self.u[i] = (self.u[i]
+                        - 0.5 * (self.p_incomp[i + 1] - self.p_incomp[i - 1]))
+                        .clamp(-220.0, 220.0);
+                    self.v[i] = (self.v[i]
+                        - 0.5 * (self.p_incomp[i + gw] - self.p_incomp[i - gw]))
+                        .clamp(-220.0, 220.0);
+                }
+            }
+            Self::apply_open_outflow_velocities(&mut self.u, &mut self.v, gw, gh);
         }
 
         // 4. Semi-Lagrangian bilinear advection of velocity and scalars
@@ -414,61 +660,98 @@ impl FluidSim {
         let steam_decay = (-1.55 * fluid_dt).exp();
         let temp_decay = (-3.40 * fluid_dt).exp();
 
-        for y in 1..(gh - 1) {
-            let edge_y = y.min(gh - 1 - y);
-            let row = y * gw;
-            for x in 1..(gw - 1) {
-                let i = row + x;
-                let edge_d = edge_y.min(x.min(gw - 1 - x));
-                let edge_atten = if edge_d < 3 { 0.85 } else { 1.0 };
-
-                let bx = (x as f32) - self.u[i] * fluid_dt;
-                let by = (y as f32) - self.v[i] * fluid_dt;
-
-                self.u_tmp[i] = Self::sample_bilinear(&self.u, gw, gh, bx, by).clamp(-220.0, 220.0);
-                self.v_tmp[i] = Self::sample_bilinear(&self.v, gw, gh, bx, by).clamp(-220.0, 220.0);
-                self.smoke_tmp[i] = (Self::sample_bilinear(&self.smoke, gw, gh, bx, by)
-                    * smoke_decay
-                    * edge_atten)
-                    .clamp(0.0, 2.5);
-                self.steam_tmp[i] = (Self::sample_bilinear(&self.steam, gw, gh, bx, by)
-                    * steam_decay
-                    * edge_atten)
-                    .clamp(0.0, 2.5);
-                self.temp_tmp[i] = (Self::sample_bilinear(&self.temp, gw, gh, bx, by)
-                    * temp_decay
-                    * edge_atten)
-                    .clamp(0.0, 2.5);
+        if self.enclosed_box {
+            let fx_min = x0 as f32;
+            let fx_max = x1 as f32;
+            let fy_min = y0 as f32;
+            let fy_max = y1 as f32;
+            for y in y0..=y1 {
+                let row = y * gw;
+                for x in x0..=x1 {
+                    let i = row + x;
+                    let bx = (x as f32) - self.u[i] * fluid_dt;
+                    let by = (y as f32) - self.v[i] * fluid_dt;
+                    self.u_tmp[i] = Self::sample_bilinear_clamped(
+                        &self.u, gw, fx_min, fx_max, fy_min, fy_max, bx, by,
+                    )
+                    .clamp(-220.0, 220.0);
+                    self.v_tmp[i] = Self::sample_bilinear_clamped(
+                        &self.v, gw, fx_min, fx_max, fy_min, fy_max, bx, by,
+                    )
+                    .clamp(-220.0, 220.0);
+                    self.smoke_tmp[i] = (Self::sample_bilinear_clamped(
+                        &self.smoke, gw, fx_min, fx_max, fy_min, fy_max, bx, by,
+                    ) * smoke_decay)
+                        .clamp(0.0, 2.5);
+                    self.steam_tmp[i] = (Self::sample_bilinear_clamped(
+                        &self.steam, gw, fx_min, fx_max, fy_min, fy_max, bx, by,
+                    ) * steam_decay)
+                        .clamp(0.0, 2.5);
+                    self.temp_tmp[i] = (Self::sample_bilinear_clamped(
+                        &self.temp, gw, fx_min, fx_max, fy_min, fy_max, bx, by,
+                    ) * temp_decay)
+                        .clamp(0.0, 2.5);
+                }
             }
-        }
+            Self::apply_box_wall_velocities(&mut self.u_tmp, &mut self.v_tmp, gw, x0, x1, y0, y1);
+        } else {
+            // Open field: no attenuation anywhere inside the visible viewport; only outer 6 cells of unseen padding fade cleanly
+            let pad_sponge = self.pad.min(6);
+            for y in 1..(gh - 1) {
+                let edge_y = y.min(gh - 1 - y);
+                let row = y * gw;
+                for x in 1..(gw - 1) {
+                    let i = row + x;
+                    let edge_d = edge_y.min(x.min(gw - 1 - x));
+                    let outer_atten = if edge_d < pad_sponge {
+                        0.72 + 0.28 * ((edge_d as f32) / (pad_sponge as f32))
+                    } else {
+                        1.0
+                    };
 
-        // Open-boundary zero-clamp on edges
-        for x in 0..gw {
-            let bot = (gh - 1) * gw + x;
-            self.u_tmp[x] = 0.0;
-            self.u_tmp[bot] = 0.0;
-            self.v_tmp[x] = 0.0;
-            self.v_tmp[bot] = 0.0;
-            self.smoke_tmp[x] = 0.0;
-            self.smoke_tmp[bot] = 0.0;
-            self.steam_tmp[x] = 0.0;
-            self.steam_tmp[bot] = 0.0;
-            self.temp_tmp[x] = 0.0;
-            self.temp_tmp[bot] = 0.0;
-        }
-        for y in 0..gh {
-            let l = y * gw;
-            let r = l + gw - 1;
-            self.u_tmp[l] = 0.0;
-            self.u_tmp[r] = 0.0;
-            self.v_tmp[l] = 0.0;
-            self.v_tmp[r] = 0.0;
-            self.smoke_tmp[l] = 0.0;
-            self.smoke_tmp[r] = 0.0;
-            self.steam_tmp[l] = 0.0;
-            self.steam_tmp[r] = 0.0;
-            self.temp_tmp[l] = 0.0;
-            self.temp_tmp[r] = 0.0;
+                    let bx = (x as f32) - self.u[i] * fluid_dt;
+                    let by = (y as f32) - self.v[i] * fluid_dt;
+
+                    self.u_tmp[i] = (Self::sample_bilinear_open(&self.u, gw, gh, bx, by)
+                        * outer_atten)
+                        .clamp(-220.0, 220.0);
+                    self.v_tmp[i] = (Self::sample_bilinear_open(&self.v, gw, gh, bx, by)
+                        * outer_atten)
+                        .clamp(-220.0, 220.0);
+                    self.smoke_tmp[i] = (Self::sample_bilinear_open(&self.smoke, gw, gh, bx, by)
+                        * smoke_decay
+                        * outer_atten)
+                        .clamp(0.0, 2.5);
+                    self.steam_tmp[i] = (Self::sample_bilinear_open(&self.steam, gw, gh, bx, by)
+                        * steam_decay
+                        * outer_atten)
+                        .clamp(0.0, 2.5);
+                    self.temp_tmp[i] = (Self::sample_bilinear_open(&self.temp, gw, gh, bx, by)
+                        * temp_decay
+                        * outer_atten)
+                        .clamp(0.0, 2.5);
+                }
+            }
+            Self::apply_open_outflow_velocities(&mut self.u_tmp, &mut self.v_tmp, gw, gh);
+            for x in 0..gw {
+                let bot = (gh - 1) * gw + x;
+                self.smoke_tmp[x] = 0.0;
+                self.smoke_tmp[bot] = 0.0;
+                self.steam_tmp[x] = 0.0;
+                self.steam_tmp[bot] = 0.0;
+                self.temp_tmp[x] = 0.0;
+                self.temp_tmp[bot] = 0.0;
+            }
+            for y in 0..gh {
+                let l = y * gw;
+                let r = l + gw - 1;
+                self.smoke_tmp[l] = 0.0;
+                self.smoke_tmp[r] = 0.0;
+                self.steam_tmp[l] = 0.0;
+                self.steam_tmp[r] = 0.0;
+                self.temp_tmp[l] = 0.0;
+                self.temp_tmp[r] = 0.0;
+            }
         }
 
         std::mem::swap(&mut self.u, &mut self.u_tmp);
@@ -481,8 +764,8 @@ impl FluidSim {
     fn step_particles(&mut self, sim_dt: f32, time_scale: f32) {
         let ts = time_scale.clamp(0.002, 1.0);
         let ts_boost = 1.0 / ts.powf(0.75);
-        let cell_to_px_x = self.canvas_w / ((self.gw - 1) as f32);
-        let cell_to_px_y = self.canvas_h / ((self.gh - 1) as f32);
+        let cell_to_px_x = self.canvas_w / ((self.view_w - 1) as f32);
+        let cell_to_px_y = self.canvas_h / ((self.view_h - 1) as f32);
 
         // Blast waves
         let mut bw_write = 0usize;
@@ -527,6 +810,10 @@ impl FluidSim {
         self.jet_len = jet_write;
 
         // Gas/smoke/steam particles coupled with live Eulerian fluid velocity (u, v)
+        let fx_min = 0.0_f32;
+        let fx_max = (self.gw - 1) as f32;
+        let fy_min = 0.0_f32;
+        let fy_max = (self.gh - 1) as f32;
         let mut gp_write = 0usize;
         for i in 0..self.gas_len {
             let b = i * GAS_STRIDE;
@@ -546,17 +833,45 @@ impl FluidSim {
             let mut vy = self.gas_particles[b + 8];
 
             if life > 0.0 {
-                // Advect subtly with Eulerian fluid field so swirls carry Lagrangian puffs
                 let gx = self.to_grid_x(x);
                 let gy = self.to_grid_y(y);
-                let fu_px = Self::sample_bilinear(&self.u, self.gw, self.gh, gx, gy) * cell_to_px_x;
-                let fv_px = Self::sample_bilinear(&self.v, self.gw, self.gh, gx, gy) * cell_to_px_y;
+                let fu_px = Self::sample_bilinear_clamped(
+                    &self.u, self.gw, fx_min, fx_max, fy_min, fy_max, gx, gy,
+                ) * cell_to_px_x;
+                let fv_px = Self::sample_bilinear_clamped(
+                    &self.v, self.gw, fx_min, fx_max, fy_min, fy_max, gx, gy,
+                ) * cell_to_px_y;
 
                 x += (vx + fu_px * 0.28 * ts_boost) * sim_dt;
                 y += (vy + fv_px * 0.28 * ts_boost) * sim_dt;
                 vx *= (-drag * sim_dt).exp();
                 vy = vy * (-drag * 0.9 * sim_dt).exp() - (18.0 * ts_boost) * sim_dt;
                 heat = (heat - sim_dt / (max_life * 0.45).max(0.002)).max(0.0);
+
+                if self.enclosed_box {
+                    let min_x = r.min(self.canvas_w * 0.25);
+                    let max_x = (self.canvas_w - r).max(self.canvas_w * 0.75);
+                    let min_y = r.min(self.canvas_h * 0.25);
+                    let max_y = (self.canvas_h - r).max(self.canvas_h * 0.75);
+                    if x < min_x {
+                        x = min_x;
+                        vx = vx.abs() * 0.25;
+                        vy *= 0.85;
+                    } else if x > max_x {
+                        x = max_x;
+                        vx = -vx.abs() * 0.25;
+                        vy *= 0.85;
+                    }
+                    if y < min_y {
+                        y = min_y;
+                        vy = vy.abs() * 0.25;
+                        vx *= 0.85;
+                    } else if y > max_y {
+                        y = max_y;
+                        vy = -vy.abs() * 0.25;
+                        vx *= 0.85;
+                    }
+                }
 
                 let dst = gp_write * GAS_STRIDE;
                 self.gas_particles[dst] = x;
@@ -585,15 +900,22 @@ impl FluidSim {
 impl FluidSim {
     #[wasm_bindgen(constructor)]
     pub fn new(grid_w: u32, grid_h: u32) -> FluidSim {
-        let gw = (grid_w as usize).clamp(32, 320);
-        let gh = (grid_h as usize).clamp(16, 180);
+        let view_w = (grid_w as usize).clamp(32, 320);
+        let view_h = (grid_h as usize).clamp(16, 180);
+        let pad = OPEN_PAD;
+        let gw = view_w + 2 * pad;
+        let gh = view_h + 2 * pad;
         let n = gw * gh;
 
         FluidSim {
+            view_w,
+            view_h,
+            pad,
             gw,
             gh,
             canvas_w: 760.0,
             canvas_h: 310.0,
+            enclosed_box: false,
             active: false,
             active_energy: 0.0,
             rng_state: 0x517c_c1b7_2722_0a95,
@@ -617,7 +939,7 @@ impl FluidSim {
             p_wave_prev: vec![0.0; n],
             p_wave_next: vec![0.0; n],
 
-            rgba: vec![0; n * 4],
+            rgba: vec![0; view_w * view_h * 4],
 
             gas_particles: vec![0.0; MAX_GAS_PARTICLES * GAS_STRIDE],
             gas_meta: vec![0.0; MAX_GAS_PARTICLES * 3],
@@ -630,6 +952,19 @@ impl FluidSim {
             muzzle_jets: vec![0.0; MAX_MUZZLE_JETS * JET_STRIDE],
             jet_len: 0,
         }
+    }
+
+    pub fn set_enclosed_box(&mut self, enclosed: bool) {
+        if self.enclosed_box != enclosed {
+            self.enclosed_box = enclosed;
+            if enclosed {
+                self.clear_exterior_padding();
+            }
+        }
+    }
+
+    pub fn is_enclosed_box(&self) -> bool {
+        self.enclosed_box
     }
 
     pub fn reset(&mut self) {
@@ -667,11 +1002,11 @@ impl FluidSim {
     }
 
     pub fn grid_width(&self) -> u32 {
-        self.gw as u32
+        self.view_w as u32
     }
 
     pub fn grid_height(&self) -> u32 {
-        self.gh as u32
+        self.view_h as u32
     }
 
     pub fn rgba_ptr(&self) -> *const u8 {
@@ -1030,17 +1365,59 @@ impl FluidSim {
         let cell = self.cell_px().max(1.0);
 
         if is_supersonic {
-            // Sharp bow-shock compression ahead + expansion wake behind generates true Schlieren Mach cones
             let amp = (0.14 + 0.12 * (mach - 1.0).clamp(0.0, 3.0)) * cal_scale * dt_norm;
-            self.splat_grid(x + dir_x * cell * 0.45, y + dir_y * cell * 0.45, 0.95, 0.0, 0.0, 0.0, 0.0, 0.0, amp);
-            self.splat_grid(x - dir_x * cell * 0.65, y - dir_y * cell * 0.65, 1.05, dir_x * 6.0, dir_y * 6.0, 0.0, 0.0, 0.0, -amp * 0.62);
+            self.splat_grid(
+                x + dir_x * cell * 0.45,
+                y + dir_y * cell * 0.45,
+                0.95,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                amp,
+            );
+            self.splat_grid(
+                x - dir_x * cell * 0.65,
+                y - dir_y * cell * 0.65,
+                1.05,
+                dir_x * 6.0,
+                dir_y * 6.0,
+                0.0,
+                0.0,
+                0.0,
+                -amp * 0.62,
+            );
         } else {
-            self.splat_grid(x, y, 0.95, dir_x * 4.5 * cal_scale, dir_y * 4.5 * cal_scale, 0.0, 0.0, 0.0, 0.0);
+            self.splat_grid(
+                x,
+                y,
+                0.95,
+                dir_x * 4.5 * cal_scale,
+                dir_y * 4.5 * cal_scale,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            );
         }
     }
 
-    pub fn inject_thermal_shimmer(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, heat: f32, dt: f32) {
-        if heat <= 0.08 || !x0.is_finite() || !x1.is_finite() || !y0.is_finite() || !y1.is_finite() {
+    pub fn inject_thermal_shimmer(
+        &mut self,
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+        heat: f32,
+        dt: f32,
+    ) {
+        if heat <= 0.08
+            || !x0.is_finite()
+            || !x1.is_finite()
+            || !y0.is_finite()
+            || !y1.is_finite()
+        {
             return;
         }
         let t = self.rand_f32();
@@ -1066,7 +1443,6 @@ impl FluidSim {
         self.step_navier_stokes(fluid_dt);
         self.step_particles(s_dt, ts);
 
-        // Compute total grid energy so we can sleep cleanly when completely calm
         let mut energy = 0.0_f32;
         for i in (0..self.smoke.len()).step_by(2) {
             energy += self.smoke[i]
@@ -1087,21 +1463,30 @@ impl FluidSim {
             return;
         }
         let gw = self.gw;
-        let gh = self.gh;
+        let vw = self.view_w;
+        let vh = self.view_h;
+        let pad = self.pad;
+        let (x_min, x_max, y_min, y_max) = if self.enclosed_box {
+            (pad, pad + vw - 1, pad, pad + vh - 1)
+        } else {
+            (0, gw - 1, 0, self.gh - 1)
+        };
 
         if schlieren {
-            for y in 0..gh {
-                let ym = y.saturating_sub(1);
-                let yp = (y + 1).min(gh - 1);
-                let row = y * gw;
+            for vy in 0..vh {
+                let gy_idx = pad + vy;
+                let ym = if gy_idx <= y_min { y_min } else { gy_idx - 1 };
+                let yp = if gy_idx >= y_max { y_max } else { gy_idx + 1 };
+                let row = gy_idx * gw;
                 let row_m = ym * gw;
                 let row_p = yp * gw;
-                for x in 0..gw {
-                    let xm = x.saturating_sub(1);
-                    let xp = (x + 1).min(gw - 1);
-                    let i = row + x;
+                let vrow = vy * vw;
+                for vx in 0..vw {
+                    let gx_idx = pad + vx;
+                    let xm = if gx_idx <= x_min { x_min } else { gx_idx - 1 };
+                    let xp = if gx_idx >= x_max { x_max } else { gx_idx + 1 };
+                    let i = row + gx_idx;
 
-                    // Optical density index n - 1 from compression waves, thermal plumes, smoke & steam
                     let opt_l = 2.6 * self.p_wave[row + xm]
                         - 0.90 * self.temp[row + xm]
                         + 0.65 * self.smoke[row + xm]
@@ -1110,23 +1495,23 @@ impl FluidSim {
                         - 0.90 * self.temp[row + xp]
                         + 0.65 * self.smoke[row + xp]
                         + 0.55 * self.steam[row + xp];
-                    let opt_u = 2.6 * self.p_wave[row_m + x]
-                        - 0.90 * self.temp[row_m + x]
-                        + 0.65 * self.smoke[row_m + x]
-                        + 0.55 * self.steam[row_m + x];
-                    let opt_d = 2.6 * self.p_wave[row_p + x]
-                        - 0.90 * self.temp[row_p + x]
-                        + 0.65 * self.smoke[row_p + x]
-                        + 0.55 * self.steam[row_p + x];
+                    let opt_u = 2.6 * self.p_wave[row_m + gx_idx]
+                        - 0.90 * self.temp[row_m + gx_idx]
+                        + 0.65 * self.smoke[row_m + gx_idx]
+                        + 0.55 * self.steam[row_m + gx_idx];
+                    let opt_d = 2.6 * self.p_wave[row_p + gx_idx]
+                        - 0.90 * self.temp[row_p + gx_idx]
+                        + 0.65 * self.smoke[row_p + gx_idx]
+                        + 0.55 * self.steam[row_p + gx_idx];
 
                     let gx = opt_r - opt_l;
                     let gy = opt_d - opt_u;
                     let grad = 0.85 * gx + 0.52 * gy;
-                    let tone = (grad * 2.15).tanh(); // [-1, 1]
+                    let tone = (grad * 2.15).tanh();
                     let wave_mag = self.p_wave[i].abs();
                     let dens = self.smoke[i] + self.steam[i] + self.temp[i];
                     let vis = (tone.abs() * 1.45 + wave_mag * 0.55 + dens * 0.25).clamp(0.0, 1.0);
-                    let po = i * 4;
+                    let po = (vrow + vx) * 4;
                     if vis < 0.014 {
                         self.rgba[po] = 0;
                         self.rgba[po + 1] = 0;
@@ -1155,33 +1540,39 @@ impl FluidSim {
             } else {
                 (198.0_f32, 206.0_f32, 218.0_f32)
             };
-            for i in 0..(gw * gh) {
-                let t = self.temp[i].clamp(0.0, 1.5);
-                let sm = self.smoke[i].clamp(0.0, 1.5);
-                let st = self.steam[i].clamp(0.0, 1.5);
-                let pw = self.p_wave[i].abs().clamp(0.0, 1.2);
-                let alpha_f = (t * 0.42 + sm * 0.36 + st * 0.34 + pw * 0.14).clamp(0.0, 0.72);
-                let po = i * 4;
-                if alpha_f < 0.01 {
-                    self.rgba[po] = 0;
-                    self.rgba[po + 1] = 0;
-                    self.rgba[po + 2] = 0;
-                    self.rgba[po + 3] = 0;
-                } else {
-                    let wt = t * 1.1;
-                    let wsm = sm;
-                    let wst = st;
-                    let wpw = pw * 0.35;
-                    let wsum = (wt + wsm + wst + wpw).max(1e-4);
+            for vy in 0..vh {
+                let row = (pad + vy) * gw;
+                let vrow = vy * vw;
+                for vx in 0..vw {
+                    let i = row + pad + vx;
+                    let t = self.temp[i].clamp(0.0, 1.5);
+                    let sm = self.smoke[i].clamp(0.0, 1.5);
+                    let st = self.steam[i].clamp(0.0, 1.5);
+                    let pw = self.p_wave[i].abs().clamp(0.0, 1.2);
+                    let alpha_f =
+                        (t * 0.42 + sm * 0.36 + st * 0.34 + pw * 0.14).clamp(0.0, 0.72);
+                    let po = (vrow + vx) * 4;
+                    if alpha_f < 0.01 {
+                        self.rgba[po] = 0;
+                        self.rgba[po + 1] = 0;
+                        self.rgba[po + 2] = 0;
+                        self.rgba[po + 3] = 0;
+                    } else {
+                        let wt = t * 1.1;
+                        let wsm = sm;
+                        let wst = st;
+                        let wpw = pw * 0.35;
+                        let wsum = (wt + wsm + wst + wpw).max(1e-4);
 
-                    let r = (wt * 255.0 + wsm * smk_r + wst * 182.0 + wpw * 226.0) / wsum;
-                    let g = (wt * 172.0 + wsm * smk_g + wst * 228.0 + wpw * 236.0) / wsum;
-                    let b = (wt * 62.0 + wsm * smk_b + wst * 252.0 + wpw * 248.0) / wsum;
+                        let r = (wt * 255.0 + wsm * smk_r + wst * 182.0 + wpw * 226.0) / wsum;
+                        let g = (wt * 172.0 + wsm * smk_g + wst * 228.0 + wpw * 236.0) / wsum;
+                        let b = (wt * 62.0 + wsm * smk_b + wst * 252.0 + wpw * 248.0) / wsum;
 
-                    self.rgba[po] = r.clamp(0.0, 255.0) as u8;
-                    self.rgba[po + 1] = g.clamp(0.0, 255.0) as u8;
-                    self.rgba[po + 2] = b.clamp(0.0, 255.0) as u8;
-                    self.rgba[po + 3] = (alpha_f * 255.0).clamp(0.0, 220.0) as u8;
+                        self.rgba[po] = r.clamp(0.0, 255.0) as u8;
+                        self.rgba[po + 1] = g.clamp(0.0, 255.0) as u8;
+                        self.rgba[po + 2] = b.clamp(0.0, 255.0) as u8;
+                        self.rgba[po + 3] = (alpha_f * 255.0).clamp(0.0, 220.0) as u8;
+                    }
                 }
             }
         }

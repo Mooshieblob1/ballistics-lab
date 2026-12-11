@@ -77,6 +77,7 @@
       onSetSuppressorMode={(m) => store.setSuppressorMode(m)}
       onToggleCutaway={() => store.toggleCutaway()}
       onToggleSchlieren={() => store.toggleSchlieren()}
+      onSetFluidBoundaryMode={(m) => store.setFluidBoundaryMode(m)}
       onSetWipeWetMode={(w) => store.setWipeWetMode(w)}
       onReplaceWipes={() => store.replaceWipes()}
       onRewetWipes={() => store.rewetWipes()}

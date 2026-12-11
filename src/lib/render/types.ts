@@ -5,6 +5,7 @@ import type {
   BallisticsSolution,
   CycleEvent,
   EjectStyle,
+  FluidBoundaryMode,
   SuppressionMetrics,
   SuppressorMode,
   WeaponId,
@@ -19,6 +20,7 @@ export interface SimStateSnapshot {
   suppressorMode: SuppressorMode;
   cutawayEnabled: boolean;
   schlierenEnabled: boolean;
+  fluidBoundaryMode: FluidBoundaryMode;
   wipeIntegrity: number;
   wipeWetMode: WipeWetMode;
   wetFluid: number;

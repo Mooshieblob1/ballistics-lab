@@ -120,6 +120,14 @@ export class WasmFluidField {
     this.sim?.set_domain(canvasW, canvasH);
   }
 
+  setEnclosedBox(enclosed: boolean): void {
+    this.sim?.set_enclosed_box(enclosed);
+  }
+
+  isEnclosedBox(): boolean {
+    return this.sim ? this.sim.is_enclosed_box() : false;
+  }
+
   reset(): void {
     this.sim?.reset();
   }

@@ -142,6 +142,13 @@ export class FluidSim {
         return ret !== 0;
     }
     /**
+     * @returns {boolean}
+     */
+    is_enclosed_box() {
+        const ret = wasm.fluidsim_is_enclosed_box(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
      * @returns {number}
      */
     muzzle_jet_stride() {
@@ -202,6 +209,12 @@ export class FluidSim {
      */
     set_domain(canvas_w, canvas_h) {
         wasm.fluidsim_set_domain(this.__wbg_ptr, canvas_w, canvas_h);
+    }
+    /**
+     * @param {boolean} enclosed
+     */
+    set_enclosed_box(enclosed) {
+        wasm.fluidsim_set_enclosed_box(this.__wbg_ptr, enclosed);
     }
     /**
      * @param {number} sim_dt

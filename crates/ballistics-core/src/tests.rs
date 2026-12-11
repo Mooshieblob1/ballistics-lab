@@ -7,9 +7,9 @@ use crate::physics::{
 use crate::types::{
     ActionType, ActiveCycleKinematics, AmmoMode, AmmoTypeSpec, AmmoVisualSpec, BallisticLoadSpec,
     BallisticsSolution, BulletProfile, BurstOptions, CanStyle, CaseStyle, CycleEvent,
-    CycleReadiness, DropSolution, EjectStyle, PayloadKind, Point2D, RateScaling, ShotAudioParams,
-    SimConstants, SuppressionMetrics, SuppressorMode, WeaponCatalog, WeaponGroupSpec, WeaponId,
-    WeaponSpec, WipeWetMode,
+    CycleReadiness, DropSolution, EjectStyle, FluidBoundaryMode, PayloadKind, Point2D, RateScaling,
+    ShotAudioParams, SimConstants, SuppressionMetrics, SuppressorMode, WeaponCatalog,
+    WeaponGroupSpec, WeaponId, WeaponSpec, WipeWetMode,
 };
 use crate::weapons;
 use std::collections::HashSet;
@@ -35,6 +35,7 @@ fn export_typescript_barrel() {
     EjectStyle::export_all(&cfg).expect("export EjectStyle");
     SuppressorMode::export_all(&cfg).expect("export SuppressorMode");
     WipeWetMode::export_all(&cfg).expect("export WipeWetMode");
+    FluidBoundaryMode::export_all(&cfg).expect("export FluidBoundaryMode");
     AmmoMode::export_all(&cfg).expect("export AmmoMode");
     BulletProfile::export_all(&cfg).expect("export BulletProfile");
     PayloadKind::export_all(&cfg).expect("export PayloadKind");
@@ -292,4 +293,86 @@ fn fluid_sim_schlieren_waves_and_flat_buffers() {
     assert_eq!(sim.gas_particles_len(), 0);
     assert_eq!(sim.blast_waves_len(), 0);
     assert_eq!(sim.muzzle_jets_len(), 0);
+}
+
+#[test]
+fn fluid_open_field_vs_enclosed_box_boundaries() {
+    let mut open_sim = FluidSim::new(DEFAULT_GRID_W as u32, DEFAULT_GRID_H as u32);
+    let mut box_sim = FluidSim::new(DEFAULT_GRID_W as u32, DEFAULT_GRID_H as u32);
+    open_sim.set_domain(760.0, 310.0);
+    box_sim.set_domain(760.0, 310.0);
+    box_sim.set_enclosed_box(true);
+    assert!(!open_sim.is_enclosed_box());
+    assert!(box_sim.is_enclosed_box());
+
+    // Inject strong upward-angled jet near top border (y = 24 px)
+    for sim in [&mut open_sim, &mut box_sim] {
+        sim.emit_muzzle_exit(
+            260.0,
+            24.0,
+            -0.95,
+            0.9,
+            1.2,
+            1.0,
+            0.0,
+            true,
+            false,
+            false,
+            3430.0,
+            0.0,
+            1.0,
+        );
+        for step_idx in 0..35 {
+            if step_idx % 5 == 0 {
+                sim.emit_port_puff(
+                    260.0,
+                    18.0,
+                    0.0,
+                    -220.0,
+                    6.0,
+                    22.0,
+                    0.6,
+                    0.8,
+                    0.9,
+                    2.2,
+                    2,
+                    1.0,
+                    0.35,
+                );
+            }
+            sim.step(0.016, 0.016, 1.0, 3430.0);
+        }
+    }
+
+    // Open field lets upward particles exit past y < 0; enclosed box keeps every particle inside [0..W, 0..H]
+    let open_gp = unsafe {
+        std::slice::from_raw_parts(
+            open_sim.gas_particles_ptr(),
+            open_sim.gas_particles_len() * GAS_STRIDE,
+        )
+    };
+    let box_gp = unsafe {
+        std::slice::from_raw_parts(
+            box_sim.gas_particles_ptr(),
+            box_sim.gas_particles_len() * GAS_STRIDE,
+        )
+    };
+    assert!(open_gp.iter().all(|v| v.is_finite()));
+    assert!(box_gp.iter().all(|v| v.is_finite()));
+
+    let open_escaped_top = (0..open_sim.gas_particles_len()).any(|i| open_gp[i * GAS_STRIDE + 1] < 0.0);
+    let box_all_inside = (0..box_sim.gas_particles_len()).all(|i| {
+        let px = box_gp[i * GAS_STRIDE];
+        let py = box_gp[i * GAS_STRIDE + 1];
+        (0.0..=760.0).contains(&px) && (0.0..=310.0).contains(&py)
+    });
+    assert!(open_escaped_top, "open field should let upward gas escape above y = 0");
+    assert!(box_all_inside, "enclosed box should keep particles within canvas bounds");
+
+    // Schlieren render on both stays finite and distinct from calm zero
+    open_sim.render_field(true, false);
+    box_sim.render_field(true, false);
+    assert!(unsafe { std::slice::from_raw_parts(box_sim.rgba_ptr(), box_sim.rgba_len()) }
+        .chunks_exact(4)
+        .any(|px| px[3] > 20));
 }

@@ -4,6 +4,7 @@ import type {
   AmmoTypeSpec,
   BallisticsSolution,
   CycleEvent,
+  FluidBoundaryMode,
   SuppressionMetrics,
   SuppressorMode,
   WeaponGroupSpec,
@@ -42,6 +43,7 @@ export interface SimControllerState {
   suppressorMode: SuppressorMode;
   cutawayEnabled: boolean;
   schlierenEnabled: boolean;
+  fluidBoundaryMode: FluidBoundaryMode;
   wipeIntegrity: number;
   wipeWetMode: WipeWetMode;
   wetFluid: number;
@@ -109,6 +111,7 @@ export interface LabViewModel {
   suppCompatNote: string;
   cutawayEnabled: boolean;
   schlierenEnabled: boolean;
+  fluidBoundaryMode: FluidBoundaryMode;
   xrayStacked: boolean;
   wipeActive: boolean;
   wipeWetMode: WipeWetMode;
@@ -180,6 +183,7 @@ export function createSsrFallbackViewModel(): LabViewModel {
     suppCompatNote: '',
     cutawayEnabled: true,
     schlierenEnabled: false,
+    fluidBoundaryMode: 'open',
     xrayStacked: false,
     wipeActive: false,
     wipeWetMode: 'dry',
@@ -255,6 +259,7 @@ export class BallisticsLabController {
       suppressorMode: 'none',
       cutawayEnabled: true,
       schlierenEnabled: false,
+      fluidBoundaryMode: 'open',
       wipeIntegrity: 100,
       wipeWetMode: 'dry',
       wetFluid: 100,
@@ -365,6 +370,7 @@ export class BallisticsLabController {
       suppressorMode: this.state.suppressorMode,
       cutawayEnabled: this.state.cutawayEnabled,
       schlierenEnabled: this.state.schlierenEnabled,
+      fluidBoundaryMode: this.state.fluidBoundaryMode,
       wipeIntegrity: this.state.wipeIntegrity,
       wipeWetMode: this.state.wipeWetMode,
       wetFluid: this.state.wetFluid,
@@ -596,6 +602,7 @@ export class BallisticsLabController {
       suppCompatNote,
       cutawayEnabled: this.state.cutawayEnabled,
       schlierenEnabled: this.state.schlierenEnabled,
+      fluidBoundaryMode: this.state.fluidBoundaryMode,
       xrayStacked: supp.mode !== 'none' && weapon.canSuppress,
       wipeActive: wipesActive,
       wipeWetMode: this.state.wipeWetMode,
@@ -735,6 +742,17 @@ export class BallisticsLabController {
   toggleSchlieren(): void {
     this.state.schlierenEnabled = !this.state.schlierenEnabled;
     this.emit();
+  }
+
+  setFluidBoundaryMode(mode: FluidBoundaryMode): void {
+    if (mode !== 'open' && mode !== 'box') return;
+    this.state.fluidBoundaryMode = mode;
+    this.visualizer?.fluidField.setEnclosedBox(mode === 'box');
+    this.emit();
+  }
+
+  toggleFluidBoundaryMode(): void {
+    this.setFluidBoundaryMode(this.state.fluidBoundaryMode === 'box' ? 'open' : 'box');
   }
 
   setWipeWetMode(mode: WipeWetMode): void {
